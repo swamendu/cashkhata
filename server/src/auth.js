@@ -17,23 +17,23 @@ export function homeFor(role) {
   return h;
 }
 
-export function login(store, phone) {
-  const user = store.get(
+export async function login(store, phone) {
+  const user = await store.get(
     "SELECT id, name, phone, role, brand_id FROM users WHERE phone = ? AND status = 'active'",
     [String(phone).trim()]);
   if (!user) return null;
   const token = randomUUID();
   const now = new Date();
   const expires = new Date(now.getTime() + 12 * 3600 * 1000);
-  store.run("INSERT INTO sessions (token,user_id,created_at,expires_at) VALUES (?,?,?,?)",
+  await store.run("INSERT INTO sessions (token,user_id,created_at,expires_at) VALUES (?,?,?,?)",
     [token, user.id, now.toISOString(), expires.toISOString()]);
   store.persist();
   return { token, user, home: homeFor(user.role) };
 }
 
-export function sessionUser(store, token) {
+export async function sessionUser(store, token) {
   if (!token) return null;
-  const row = store.get(
+  const row = await store.get(
     `SELECT u.id, u.name, u.phone, u.role, u.brand_id, s.expires_at
      FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token = ?`, [token]);

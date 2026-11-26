@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { HOME, homeFor } from "../src/auth.js";
 
 process.env.NODE_ENV = "test";
-const { server, store } = await import("../src/server.js");
+import { setupTestDb } from "./helpers.js";
+const { server, store } = await setupTestDb();
 const port = await new Promise((r) => server.listen(0, () => r(server.address().port)));
 const base = `http://127.0.0.1:${port}`;
 
@@ -94,7 +95,7 @@ test("logging out kills the token", async () => {
 
 test("an expired session is refused", async () => {
   const { body: login } = await post("/api/login", { phone: "9000000001" });
-  store.run("UPDATE sessions SET expires_at = ? WHERE token = ?",
+  await store.run("UPDATE sessions SET expires_at = ? WHERE token = ?",
     ["2020-01-01T00:00:00.000Z", login.token]);
   const { status } = await get("/api/me", login.token);
   assert.equal(status, 401);

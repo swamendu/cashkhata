@@ -8,8 +8,9 @@ import { loadSeed } from "../src/seed.js";
 const here = dirname(fileURLToPath(import.meta.url));
 const dbPath = process.env.CASHKHATA_DB || resolve(here, "..", "cashkhata.db");
 
-if (existsSync(dbPath)) rmSync(dbPath);
+if (!process.env.DATABASE_URL && existsSync(dbPath)) rmSync(dbPath);
 
 const store = await openDatabase(dbPath);
-store.migrate();
-console.log(JSON.stringify({ db: dbPath, ...loadSeed(store) }, null, 2));
+await store.migrate();
+console.log(JSON.stringify({ db: process.env.DATABASE_URL ? "postgres" : dbPath, ...(await loadSeed(store)) }, null, 2));
+if (store.close) await store.close();

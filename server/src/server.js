@@ -14,12 +14,12 @@ const here = dirname(fileURLToPath(import.meta.url));
 const PUBLIC = resolve(here, "..", "public");
 
 const store = await openDatabase();
-store.migrate();
+await store.migrate();
 
 // A free host wipes the filesystem on every restart, so an empty database seeds itself.
-const empty = store.get("SELECT COUNT(*) AS c FROM outlets").c === 0;
+const empty = (await store.get("SELECT COUNT(*) AS c FROM outlets")).c === 0;
 if (empty) {
-  const counts = loadSeed(store);
+  const counts = await loadSeed(store);
   console.log(`seeded an empty database: ${counts.outlets} outlets, ${counts.invoices} invoices`);
 }
 

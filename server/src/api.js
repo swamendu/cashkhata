@@ -3,8 +3,8 @@ import { login, sessionUser, bearer, homeFor } from "./auth.js";
 import { rupees } from "./money.js";
 import { billSaleRequest, BillingError } from "./billing.js";
 
-const requireUser = (store, req) => {
-  const u = sessionUser(store, bearer(req));
+const requireUser = async (store, req) => {
+  const u = await sessionUser(store, bearer(req));
   if (!u) {
     const err = new Error("not signed in");
     err.status = 401;
@@ -13,8 +13,8 @@ const requireUser = (store, req) => {
   return u;
 };
 
-const requireRole = (store, req, roles) => {
-  const u = requireUser(store, req);
+const requireRole = async (store, req, roles) => {
+  const u = await requireUser(store, req);
   if (!roles.includes(u.role)) {
     const err = new Error(`this screen is not for a ${u.role}`);
     err.status = 403;
@@ -23,33 +23,30 @@ const requireRole = (store, req, roles) => {
   return u;
 };
 
-export function dashboard(store, user) {
-  const invoices = store.get(
+export async function dashboard(store, user) {
+  const inv = await store.get(
     `SELECT COUNT(*) AS n, SUM(total_paise) AS gross, SUM(taxable_paise) AS taxable
-     FROM invoices WHERE status = 'issued'`).n
-    ? store.get(`SELECT COUNT(*) AS n, SUM(total_paise) AS gross, SUM(taxable_paise) AS taxable
-                 FROM invoices WHERE status = 'issued'`)
-    : { n: 0, gross: 0, taxable: 0 };
+     FROM invoices WHERE status = 'issued'`);
 
-  const holding = store.get(
+  const held = await store.get(
     `SELECT COALESCE(SUM(declared_paise - received_paise),0) AS held
-     FROM cash_handovers WHERE state = 'holding'`).held;
+     FROM cash_handovers WHERE state = 'holding'`);
 
-  const pending = store.get(
-    "SELECT COUNT(*) AS n FROM sale_requests WHERE status = 'pending'").n;
+  const pending = await store.get(
+    "SELECT COUNT(*) AS n FROM sale_requests WHERE status = 'pending'");
 
   // a bulk line carries one serial label for many units, so the link is the invoice number
-  const unbilled = store.get(
+  const unbilled = await store.get(
     `SELECT COUNT(*) AS n FROM stock_units
-     WHERE state = 'sold' AND (invoice_no IS NULL OR invoice_no = '')`).n;
+     WHERE state = 'sold' AND (invoice_no IS NULL OR invoice_no = '')`);
 
   return {
-    invoices: invoices.n,
-    gross: rupees(invoices.gross || 0),
-    taxable: rupees(invoices.taxable || 0),
-    cash_holding: rupees(holding),
-    queue_pending: pending,
-    delivered_unbilled: unbilled,
+    invoices: inv.n || 0,
+    gross: rupees(inv.gross || 0),
+    taxable: rupees(inv.taxable || 0),
+    cash_holding: rupees(held.held || 0),
+    queue_pending: pending.n || 0,
+    delivered_unbilled: unbilled.n || 0,
   };
 }
 
@@ -69,35 +66,35 @@ export async function handle(store, req, res, url) {
   try {
     if (url.pathname === "/api/login" && req.method === "POST") {
       const { phone } = await body();
-      const out = login(store, phone);
+      const out = await login(store, phone);
       if (!out) return send(401, { error: "no such user" });
       return send(200, out);
     }
 
     if (url.pathname === "/api/me" && req.method === "GET") {
-      const u = requireUser(store, req);
+      const u = await requireUser(store, req);
       return send(200, { ...u, home: homeFor(u.role) });
     }
 
     if (url.pathname === "/api/dashboard" && req.method === "GET") {
-      const u = requireRole(store, req, ["owner", "manager"]);
-      return send(200, { for: u.role, ...dashboard(store, u) });
+      const u = await requireRole(store, req, ["owner", "manager"]);
+      return send(200, { for: u.role, ...(await dashboard(store, u)) });
     }
 
     if (url.pathname === "/api/outlets" && req.method === "GET") {
-      requireUser(store, req);
-      return send(200, store.all(`
+      await requireUser(store, req);
+      return send(200, await store.all(`
         SELECT o.id, o.name, o.district, r.gstin, r.id AS registration
         FROM outlets o JOIN gst_registrations r ON r.id = o.gst_registration_id
         ORDER BY o.id`));
     }
 
     if (url.pathname === "/api/invoices" && req.method === "GET") {
-      requireUser(store, req);
+      await requireUser(store, req);
       const outlet = url.searchParams.get("outlet");
       const rows = outlet
-        ? store.all("SELECT * FROM invoices WHERE outlet_id = ? ORDER BY invoice_no", [outlet])
-        : store.all("SELECT * FROM invoices ORDER BY invoice_no");
+        ? await store.all("SELECT * FROM invoices WHERE outlet_id = ? ORDER BY invoice_no", [outlet])
+        : await store.all("SELECT * FROM invoices ORDER BY invoice_no");
       return send(200, rows.map((r) => ({
         invoice_no: r.invoice_no, outlet: r.outlet_id, date: r.invoice_date,
         taxable: rupees(r.taxable_paise), cgst: rupees(r.cgst_paise),
@@ -107,11 +104,11 @@ export async function handle(store, req, res, url) {
 
     const detail = url.pathname.match(/^\/api\/invoices\/([^/]+)$/);
     if (detail && req.method === "GET") {
-      requireUser(store, req);
+      await requireUser(store, req);
       const no = decodeURIComponent(detail[1]);
-      const inv = store.get("SELECT * FROM invoices WHERE invoice_no = ?", [no]);
+      const inv = await store.get("SELECT * FROM invoices WHERE invoice_no = ?", [no]);
       if (!inv) return send(404, { error: "no such invoice" });
-      const lines = store.all("SELECT * FROM invoice_lines WHERE invoice_no = ? ORDER BY sl_no", [no]);
+      const lines = await store.all("SELECT * FROM invoice_lines WHERE invoice_no = ? ORDER BY sl_no", [no]);
       return send(200, {
         invoice_no: inv.invoice_no, outlet: inv.outlet_id, date: inv.invoice_date, status: inv.status,
         totals: {
@@ -130,7 +127,7 @@ export async function handle(store, req, res, url) {
 
     if (url.pathname === "/api/queue" && req.method === "GET") {
       requireRole(store, req, ["outlet_manager", "duty_manager", "manager", "owner"]);
-      const rows = store.all(`
+      const rows = await store.all(`
         SELECT q.ref, q.outlet_id, q.rep_user_id, q.customer_id, q.sku_id,
                c.name AS customer_name, c.phone AS customer_phone,
                s.description AS product, u.name AS rep_name,
@@ -148,9 +145,9 @@ export async function handle(store, req, res, url) {
     }
 
     if (url.pathname === "/api/invoices" && req.method === "POST") {
-      const u = requireRole(store, req, ["outlet_manager", "duty_manager", "manager", "owner"]);
+      const u = await requireRole(store, req, ["outlet_manager", "duty_manager", "manager", "owner"]);
       const payload = await body();
-      const out = billSaleRequest(store, {
+      const out = await billSaleRequest(store, {
         saleRequestId: payload.sale_request_id,
         payments: payload.payments || [],
         billedBy: u.id,
@@ -162,7 +159,7 @@ export async function handle(store, req, res, url) {
 
     if (url.pathname === "/api/logout" && req.method === "POST") {
       const t = bearer(req);
-      if (t) store.run("DELETE FROM sessions WHERE token = ?", [t]);
+      if (t) await store.run("DELETE FROM sessions WHERE token = ?", [t]);
       return send(200, { ok: true });
     }
 

@@ -3,7 +3,8 @@ import test, { after } from "node:test";
 import assert from "node:assert/strict";
 
 process.env.NODE_ENV = "test";
-const { server, VERSION } = await import("../src/server.js");
+import { setupTestDb } from "./helpers.js";
+const { server, VERSION } = await setupTestDb();
 const port = await new Promise((r) => server.listen(0, () => r(server.address().port)));
 const base = `http://127.0.0.1:${port}`;
 

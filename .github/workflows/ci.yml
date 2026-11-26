@@ -5,7 +5,8 @@ on:
   pull_request:
 
 jobs:
-  test:
+  # the default path: SQLite, no services needed
+  sqlite:
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -20,5 +21,36 @@ jobs:
       - run: npm ci
       - name: Load the seed day
         run: npm run seed
-      - name: Money maths and reconciliation gates
+      - name: Money maths, reconciliation gates, API, login, billing
         run: npm test
+
+  # the deployed path: a real Postgres, the same suite
+  postgres:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: cashkhata
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/cashkhata
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - name: Same suite, Postgres driver
+        run: npx --no-install node --test --test-concurrency=1 test/
