@@ -124,38 +124,17 @@ input:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px rgba(43,70
 .sticky{position:sticky;bottom:0;padding:12px 0 calc(env(safe-area-inset-bottom) + 4px);
   background:linear-gradient(to top, var(--bg) 65%, rgba(244,246,249,0))}
 
-/* ---- the invoice: the shop's own paper, as used in PenKhata ---- */
-.inv{background:#fff;border:1px solid #111;border-radius:2px;font-size:10.5px;color:#111;overflow:hidden}
-.inv-t{width:100%;border-collapse:collapse}
-.inv-t td,.inv-t th{border:1px solid #111;vertical-align:top}
-.inv-title{text-align:center;font-size:12px;font-weight:700;letter-spacing:.2em;padding:5px 0}
-.inv-shop{padding:6px 8px;width:56%}
-.inv-name{font-size:14px;font-weight:700;letter-spacing:.01em}
-.inv-l{font-size:9.5px;line-height:1.5;color:#33414f}
-.inv-strong{font-weight:700;color:#111}
-.inv-sr{font-size:8.5px;color:#5c6b7a;margin-top:2px}
-.inv-k{width:15%;padding:5px 6px;font-size:9.5px;color:#33414f;background:#f6f8fa}
-.inv-v{padding:5px 6px;font-size:10px;font-weight:600}
-.inv-buyer{padding:6px 8px;width:56%}
-.inv-bname{font-size:11.5px;font-weight:700;margin-bottom:2px}
-.inv-buyer-r{padding:6px 8px}
-.inv-items{margin-top:-1px}
-.inv-items th{font-size:8.5px;text-transform:uppercase;letter-spacing:.03em;background:#f6f8fa;padding:4px 5px;text-align:left}
-.inv-items td{padding:5px;font-size:10px}
-.inv-items tbody td{height:72px}
-.i-sl{width:5%}.i-desc{width:41%}.i-hsn{width:11%}.i-qty{width:7%}.i-rate{width:11%}.i-per{width:7%}.i-amt{width:13%}
-.c{text-align:center}.r{text-align:right;font-variant-numeric:tabular-nums}
-.inv-sum{margin-top:-1px}
-.inv-sum td{padding:4px 6px}
-.s-left{width:56%;vertical-align:top}
-.s-k{width:26%;text-align:right;font-size:9.5px;color:#33414f}
-.s-v{width:18%;text-align:right;font-variant-numeric:tabular-nums;font-size:10px}
-.s-grand{font-weight:700;font-size:11.5px;border-top:1px solid #111}
-.inv-foot{margin-top:-1px}
-.f-decl{width:58%;padding:6px 8px}
-.f-sign{width:42%;padding:6px 8px;text-align:right;vertical-align:bottom}
-.inv-signline{border-bottom:1px solid #111;height:30px;margin:4px 0}
-.inv-gen{text-align:center;font-size:8.5px;color:#5c6b7a;padding:4px 0}
+/* ---- the invoice: a 1:1 reproduction of the shop's own paper (595x842pt) ---- */
+.invx{position:relative;width:595pt;height:842pt;background:#fff;border:1px solid #000;
+  font-family:Roboto,"Helvetica Neue",Arial,sans-serif;color:#000;font-size:9pt;line-height:1.2;overflow:hidden}
+.invx .t{position:absolute;white-space:pre}
+.invx .t.r{text-align:right}
+.invx .h{font-weight:400}
+.invx .t.big{font-weight:600}
+.invx .s8{font-size:8pt}
+.invx .s9{font-size:9pt}
+.invx .ln{position:absolute;border-top:.6pt solid #000}
+.invx .ln.v{border-top:0;border-left:.6pt solid #000;width:0}
 
 /* states */
 .empty{text-align:center;padding:44px 20px;color:var(--mute)}
@@ -168,7 +147,7 @@ input:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px rgba(43,70
 footer{padding:8px 16px 26px;text-align:center;color:var(--faint);font-size:11px;letter-spacing:.02em}
 
 @media print{
-  @page{size:A4;margin:12mm}
+  @page{size:A4;margin:0}
   body{background:#fff}
   .bar,footer,.no-print,.sticky,button{display:none!important}
   main{max-width:none;padding:0;margin:0}
@@ -179,8 +158,8 @@ footer{padding:8px 16px 26px;text-align:center;color:var(--faint);font-size:11px
 
 /* the A4 invoice preview: a document, so it pans rather than squashes */
 .sheetwrap{overflow-x:auto;margin-top:10px;-webkit-overflow-scrolling:touch;padding-bottom:6px}
-.sheetwrap .inv{min-width:700px}
+.sheetwrap .invx{flex:none}
 @media print{
   .sheetwrap{overflow:visible;margin:0;padding:0}
-  .sheetwrap .inv{min-width:0;margin:0;border-radius:0}
+  .sheetwrap .invx{margin:0;border:0}
 }

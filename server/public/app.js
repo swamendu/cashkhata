@@ -1,5 +1,5 @@
 // cashkhata console. Vanilla, no build step. One state object, one render.
-const BUILD = "0.8.0 · 2026-11-26T17:55Z";
+const BUILD = "0.9.0 · 2026-11-26T18:20Z";
 const app = document.getElementById("app");
 const state = { token: localStorage.getItem("ck_token"), view: "home", ref: null, payments: [], invoice: null, error: "", loading: false };
 const token = () => state.token;
@@ -189,6 +189,15 @@ async function renderOwner(me) {
 }
 
 /* ---------------------------------------------------------------- invoice */
+const rule = (x, y, w) => `<div class="ln" style="left:${x}pt;top:${y}pt;width:${w}pt"></div>`;
+const vrule = (x, y, h) => `<div class="ln v" style="left:${x}pt;top:${y}pt;height:${h}pt"></div>`;
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function dateLong(iso) {
+  const d = new Date(iso + "T00:00:00");
+  if (isNaN(d)) return iso || "";
+  return `${String(d.getDate()).padStart(2, "0")}-${MON[d.getMonth()]}-${d.getFullYear()}`;
+}
+
 function amountInWords(paise) {
   const n = Math.round(paise / 100);
   const o = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
@@ -211,6 +220,7 @@ async function renderInvoice(me) {
   const modes = P.map((p) => p.mode.toUpperCase()).join(", ") || "CASH";
   const rnd = Number(T.round_off || 0);
   const disc = L.reduce((a, l) => a + Number(l.discount || 0), 0);
+  const gross = L.reduce((a, l) => a + Number(l.qty) * Number(l.rate), 0);
   shell(me, `
     <div class="no-print">
       <h1>Invoice issued</h1>
@@ -230,82 +240,72 @@ async function renderInvoice(me) {
       <p class="sub" style="margin-top:16px;font-size:12px">The full A4 invoice is below — swipe it sideways to read.</p>
     </div>
 
-    <div class="sheetwrap"><div class="inv" id="sheet">
-      <table class="inv-t">
-        <tr><td colspan="4" class="inv-title">TAX INVOICE</td></tr>
-        <tr>
-          <td rowspan="4" class="inv-shop">
-            <div class="inv-name">${esc(sl.name || "")}</div>
-            <div class="inv-l">${esc(sl.counter || "")}</div>
-            <div class="inv-l">${esc(sl.address || "")}</div>
-            <div class="inv-l">PIN CODE - ${esc((sl.address || "").split("-").pop().trim())}</div>
-            <div class="inv-l">${esc(sl.gstin ? "GSTIN: " + sl.gstin : "")}</div>
-          </td>
-          <td class="inv-k">No</td><td colspan="2" class="inv-v">${esc(inv.invoice_no)}</td>
-        </tr>
-        <tr><td class="inv-k">Date</td><td colspan="2" class="inv-v">${esc(inv.date)}</td></tr>
-        <tr><td class="inv-k">Del. Note</td><td colspan="2" class="inv-v">${esc(inv.del_note || "—")}</td></tr>
-        <tr><td class="inv-k">Pay Mode</td><td colspan="2" class="inv-v">${esc(modes)}</td></tr>
-        <tr>
-          <td colspan="2" class="inv-buyer">
-            <div class="inv-bname">Buyer: ${esc(by.name || "")}</div>
-            <div class="inv-l">${esc(by.address || "")}</div>
-            <div class="inv-l">Ph: ${esc(by.phone || "")}</div>
-          </td>
-          <td colspan="2" class="inv-buyer-r">
-            <div class="inv-l">Place of Supply: Odisha (${esc(inv.place_of_supply)})</div>
-            <div class="inv-l">State Code: ${esc(sl.state_code || "")}</div>
-          </td>
-        </tr>
-      </table>
+    <div class="sheetwrap"><div class="invx" id="sheet">
+      ${rule(20,40,555)}${rule(20,127,555)}${rule(20,203,555)}${rule(20,223,555)}${rule(20,566,555)}
+      ${rule(297.5,83.5,277.5)}${rule(297.5,165,277.5)}
+      ${vrule(297.5,40,163)}${vrule(436.2,40,163)}
+      ${[50,250,300,360,430,480].map((x) => vrule(x,203,363)).join("")}
+      ${[584,602,620,638,656,674].map((y) => rule(480,y,95)).join("")}
+      ${[566,584,602,620,638,656,674].map((y) => vrule(480,y,18)).join("")}
+      ${rule(20,740,460)}${rule(360,740,215)}
 
-      <table class="inv-t inv-items">
-        <thead><tr>
-          <th class="i-sl">Sl</th><th class="i-desc">Desc</th><th class="i-hsn">HSN</th>
-          <th class="i-qty">Qty</th><th class="i-rate">Rate</th><th class="i-per">Per</th><th class="i-amt">Amt</th>
-        </tr></thead>
-        <tbody>
-          ${L.map((l) => `<tr>
-            <td>${l.sl}</td>
-            <td>${esc(l.description)}${l.discount_pct ? ` (-${esc(l.discount_pct)}% off)` : ""}
-              ${l.serial ? `<div class="inv-sr">SR/IMEI: ${esc(l.serial)}</div>` : ""}</td>
-            <td>${esc(l.hsn)}</td><td class="c">${esc(l.qty)}</td>
-            <td class="r">${esc(l.rate)}</td><td class="c">pcs</td><td class="r">${esc(l.amount)}</td>
-          </tr>`).join("")}
-        </tbody>
-      </table>
+      <div class="t" style="left:0;top:22pt;width:595pt;text-align:center;font-size:14pt">TAX INVOICE</div>
 
-      <table class="inv-t inv-sum">
-        <tr>
-          <td class="s-left" rowspan="7">
-            <div class="inv-l">Amount: ${esc(amountInWords(Math.round(Number(T.total) * 100)))}</div>
-            <div class="inv-l" style="margin-top:4px">Paid: ₹ ${esc(T.total)} (${P.map((p) => esc(p.mode.toUpperCase()) + " " + esc(p.amount)).join(", ") || "CASH"})</div>
-          </td>
-          <td class="s-k">Taxable Value</td><td class="s-v">${esc(T.taxable)}</td>
-        </tr>
-        <tr><td class="s-k">Item Discount</td><td class="s-v">${disc > 0 ? "-" + esc(disc.toFixed(2)) : "0.00"}</td></tr>
-        <tr><td class="s-k">CGST</td><td class="s-v">${esc(T.cgst)}</td></tr>
-        <tr><td class="s-k">SGST</td><td class="s-v">${esc(T.sgst)}</td></tr>
-        <tr><td class="s-k">Round Off</td><td class="s-v">${rnd === 0 ? "0.00" : esc(T.round_off)}</td></tr>
-        <tr><td class="s-k s-grand">Grand Total</td><td class="s-v s-grand">₹ ${esc(T.total)}</td></tr>
-      </table>
+      <div class="t" style="left:25pt;top:48.9pt;font-size:12pt">${esc(sl.name || "")}</div>
+      <div class="t" style="left:25pt;top:67.7pt">${esc(sl.counter || "")}</div>
+      <div class="t" style="left:25pt;top:78.7pt">${esc(sl.address || "")}</div>
+      <div class="t" style="left:25pt;top:89.7pt">BANK</div>
+      <div class="t" style="left:25pt;top:100.7pt">GSTIN: ${esc(sl.gstin || "")}</div>
 
-      <table class="inv-t inv-foot">
-        <tr>
-          <td class="f-decl">
-            <div class="inv-l">Declaration: We declare this invoice shows the actual price of goods.</div>
-            <div class="inv-l">Subject to Cuttack Jurisdiction</div>
-            <div class="inv-l inv-strong">GOODS ONCE SOLD CANNOT BE RETURNED</div>
-            <div class="inv-l" style="margin-top:6px">Bank: ${esc(sl.bank || "—")}</div>
-          </td>
-          <td class="f-sign">
-            <div class="inv-l">For, ${esc(sl.name || "")}</div>
-            <div class="inv-signline"></div>
-            <div class="inv-l">Authorised Signatory</div>
-          </td>
-        </tr>
-      </table>
-      <div class="inv-gen">Computer generated invoice · ISD ${esc(inv.rep || "—")} · Page 1 of 1</div>
+      <div class="t" style="left:301.5pt;top:44.7pt">No</div>
+      <div class="t" style="left:440.2pt;top:44.7pt">${esc(inv.invoice_no)}</div>
+      <div class="t" style="left:301.5pt;top:88.2pt">Date</div>
+      <div class="t" style="left:440.2pt;top:88.2pt">${esc(dateLong(inv.date))}</div>
+      <div class="t" style="left:301.5pt;top:131.7pt">Del. Note</div>
+      <div class="t" style="left:440.2pt;top:131.7pt">${esc(inv.del_note || "")}</div>
+      <div class="t" style="left:301.5pt;top:169.7pt">Pay Mode</div>
+      <div class="t" style="left:440.2pt;top:169.7pt">${esc(modes)}</div>
+
+      <div class="t" style="left:25pt;top:135.9pt;font-size:12pt">Buyer: ${esc(by.name || "")}</div>
+      <div class="t" style="left:25pt;top:154.7pt">${esc(by.address || "")}</div>
+      <div class="t" style="left:25pt;top:165.7pt">Odisha - ${esc(sl.state_code || "")}</div>
+      <div class="t" style="left:25pt;top:176.7pt">Ph: ${esc(by.phone || "")}</div>
+
+      <div class="t h" style="left:30.5pt;top:207.7pt;font-size:10pt">SI</div>
+      <div class="t h" style="left:139pt;top:207.7pt;font-size:10pt">Desc</div>
+      <div class="t h" style="left:265pt;top:207.7pt;font-size:10pt">HSN</div>
+      <div class="t h" style="left:322.5pt;top:207.7pt;font-size:10pt">Qty</div>
+      <div class="t h" style="left:375pt;top:207.7pt;font-size:10pt">Rate Incl.</div>
+      <div class="t h" style="left:448pt;top:207.7pt;font-size:10pt">Per</div>
+      <div class="t h" style="left:518pt;top:207.7pt;font-size:10pt">Amt</div>
+
+      ${L.map((l, i) => `
+        <div class="t" style="left:32pt;top:${227.7 + i * 46}pt;font-size:10pt">${l.sl}</div>
+        <div class="t" style="left:55pt;top:${227.7 + i * 46}pt;font-size:10pt">${esc(l.description)}${Number(l.discount) > 0 ? " (-" + esc(l.discount_pct) + "% off)" : ""}</div>
+        <div class="t s8" style="left:55pt;top:${242.6 + i * 46}pt">SR/IMEI: ${esc(l.serial || "—")}</div>
+        ${Number(l.discount) > 0 ? `<div class="t s8" style="left:55pt;top:${252.6 + i * 46}pt">Disc ${esc(l.discount_pct)}% -${esc(l.discount)}</div>` : ""}
+        <div class="t" style="left:265pt;top:${227.7 + i * 46}pt;font-size:10pt">${esc(l.hsn)}</div>
+        <div class="t" style="left:322.5pt;top:${227.7 + i * 46}pt;font-size:10pt">${esc(l.qty)}</div>
+        <div class="t r" style="left:360pt;top:${227.7 + i * 46}pt;width:57pt;font-size:10pt">${esc(l.rate)}</div>
+        <div class="t" style="left:447pt;top:${227.7 + i * 46}pt;font-size:10pt">pcs</div>
+        <div class="t r" style="left:480pt;top:${227.7 + i * 46}pt;width:90pt;font-size:10pt">${esc(l.amount)}</div>`).join("")}
+
+      <div class="t" style="left:25pt;top:572.7pt;font-size:10pt">Amount: ${esc(amountInWords(Math.round(Number(T.total) * 100)))}</div>
+      <div class="t s9" style="left:25pt;top:587.7pt">Paid: ₹ ${esc(T.total)} (${P.map((p) => esc(p.mode.charAt(0).toUpperCase() + p.mode.slice(1).toLowerCase()) + " " + esc(p.amount)).join(", ") || "CASH"})</div>
+
+      ${[["Gross Value", gross.toFixed(2)], ["Less Discount", disc ? "-" + disc.toFixed(2) : "0.00"],
+         ["Taxable Value", T.taxable], ["CGST", T.cgst], ["SGST", T.sgst],
+         ["Round Off", rnd === 0 ? "0.00" : T.round_off], ["Grand Total", "₹ " + T.total]]
+        .map(([k, v], i) => `
+          <div class="t r" style="left:400pt;top:${569.7 + i * 18}pt;width:70.4pt;font-size:10pt">${esc(k)}</div>
+          <div class="t r" style="left:480pt;top:${569.7 + i * 18}pt;width:89.6pt;font-size:10pt">${esc(v)}</div>`).join("")}
+
+      <div class="t s8" style="left:25pt;top:744.6pt">Declaration: We declare this invoice shows the actual price of goods.</div>
+      <div class="t s8" style="left:25pt;top:754.6pt">Subject to Cuttack Jurisdiction</div>
+      <div class="t s8" style="left:25pt;top:767.6pt;font-weight:700">GOODS ONCE SOLD CANNOT BE RETURNED</div>
+      <div class="t" style="left:422.8pt;top:750.7pt;font-size:10pt">For, ${esc(sl.name || "")}</div>
+      <div class="t" style="left:421pt;top:800.7pt;font-size:10pt">Authorised Signatory</div>
+      <div class="t" style="left:0;top:827.6pt;width:595pt;text-align:center;font-size:8pt">Computer generated invoice.</div>
     </div></div>`);
   document.getElementById("print").onclick = () => window.print();
   document.getElementById("again").onclick = () => { state.view = "home"; state.invoice = null; render(); };
