@@ -51,28 +51,40 @@ why this order has to be written down.
 The owner sets a discount **percentage per brand**, on his manager's advice. Not a rupee
 figure, and not one number for the whole outlet.
 
-The percentage applies to the **basic price**, and the customer's total is:
+The discount is taken on the **basic price**, by dividing, and GST is added back:
 
 ```
-taxable        = price_incl / (1 + gst)
-discounted     = taxable × (1 − d)
+basic          = price_incl / (1 + gst)
+discounted     = basic / (1 + d)
 total          = discounted × (1 + gst)
 discount_given = price_incl − total
 ```
 
-Worked example — ₹25,000 inclusive, 18% GST, a 3% discount off the taxable value:
+Worked example — ₹25,000 inclusive, 18% GST, 3%:
 
 | Step | Amount |
 |---|---|
 | Price including tax | ₹25,000.00 |
-| Basic (taxable) | ₹21,186.44 |
-| Less 3% | ₹20,550.85 |
-| Add 18% back | **₹24,250.00** |
+| Basic price | ₹21,186.44 |
+| Basic ÷ 1.03 | ₹20,569.36 |
+| Add 18% back | **₹24,271.84** |
+| Discount given | ₹728.16 |
+| Tax | ₹3,702.48 — CGST ₹1,851.24 + SGST ₹1,851.24 |
 
-**The owner's written formula was `25000 ÷ 1.18 ÷ 1.03 × 1.18`, which computes to
-₹24,271.84.** It reduces to `25000 ÷ 1.03` — the 1.18 cancels — so GST takes no part in
-it, and the discount is effectively 2.91%, not 3%. It charges the customer ₹21.84 more
-than the table above. Both are defensible; only one is what the shop means. See Q15.
+**Read this before anyone "fixes" it.** Dividing by 1.03 gives a discount of 3% *of the
+discounted basic price*, which is 2.9126% of the list basic price — not the ₹24,250.00
+that multiplying by 0.97 would give. That is a recognised trade convention and it is this
+shop's method. Both are correct arithmetic; they are different money. Nobody changes
+`÷ (1 + d)` to `× (1 − d)` without the owner saying so in writing.
+
+Test vectors for brick 1 — the build must reproduce these to the paise:
+
+| Price incl. | GST | Discount | Taxable | Total | CGST | SGST |
+|---|---|---|---|---|---|---|
+| ₹25,000.00 | 18% | 3% | ₹20,569.36 | ₹24,271.84 | ₹1,851.24 | ₹1,851.24 |
+| ₹18,999.00 | 18% | 5% | ₹15,334.14 | ₹18,094.29 | ₹1,380.08 | ₹1,380.07 |
+
+The second row carries the odd paise in CGST, per rule 4 of the rounding order.
 
 ---
 
@@ -790,10 +802,10 @@ Answered in conversation and now part of the design.
 | Q12 | Who signs what | The customer signs the **original invoice**, not the challan. The challan goes by WhatsApp, SMS or print, and notifies the outlet manager's console. |
 | Q13 | Original or duplicate on a late collection | Always printed as **Original**. |
 | Q14 | The signature box when the customer is absent | Not printed blank. Signed when he collects. |
+| Q15 | The discount arithmetic | Confirmed by the owner: **divide** the basic price by `(1 + d)`, then add GST back. `÷1.03`, never `×0.97`. See **Discount** above for the vectors. |
 
 ## Still open
 
 | # | Question | Why it matters |
 |---|---|---|
 | Q7 | What does **"STOCK SHORT BILL"** mean on your current paper? | Brick 4 cannot reproduce the template without it. |
-| Q15 | The discount arithmetic: `÷1.03` (₹24,271.84, an effective 2.91%) or `×0.97` on the taxable value (₹24,250.00, a true 3%)? | It sets the price of every discounted bill, and the two differ by ₹21.84 on a ₹25,000 sale. |
