@@ -108,6 +108,8 @@ Those last two are the metrics that matter. Everything else about schemes is dec
 | **Cash in holding** | Declared − received, where state = holding | `cash_handover` |
 | Cash variance | Sum and count of `variance_paise ≠ 0` | `cash_handover` |
 | Cash deposited | Sum of deposits | `cash_handover` |
+| Cash expenses | Sum of `cash_expense.amount_paise` | `cash_expense` |
+| Cash expected at close | Collected − expenses − deposited | derived |
 | Payment mix | Cash / card / UPI / finance / credit, by value | `payment` |
 | Finance down-payments | Sum of `down_payment_paise` | `payment` |
 
@@ -188,7 +190,7 @@ Five checks. If any fails, the dashboard is wrong and no screen should be truste
 |---|---|---|
 | R1 | Sum of `invoice.total_paise` for a month | The month's GSTR-1 total invoice value |
 | R2 | Taxable + CGST + SGST + IGST + round-off, summed over invoices | Sum of `total_paise`, to the paise |
-| R3 | Cash collected in a day | Cash received + cash in holding + cash deposited |
+| R3 | Cash collected in a day | Cash received + cash in holding + cash deposited + **cash expenses** |
 | R4 | Stock value at cost, opening + receipts − COGS − write-offs ± audit variance | Stock value at cost, closing |
 | R5 | Count of invoices | Count of invoice numbers consumed in `number_series` |
 

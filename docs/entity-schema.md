@@ -586,13 +586,31 @@ The envelope must be provable line by line, or a variance has no owner.
 Handing over "₹47,300" means nothing. Handing over twelve payments that sum to ₹47,300,
 each traceable to a bill, is a reconciliation.
 
+### cash_expense
+Money that leaves the cash box for a shop expense — courier, tea, a taxi, a replacement
+cable. Small amounts, and the easiest way to make a day balance when it should not.
+- `id` — ULID, PK
+- `outlet_id`, `business_date` — FK, DATE
+- `amount_paise` — int
+- `head` — text, e.g. `courier`, `transport`, `consumables`, `misc`
+- `paid_to`, `note` — text
+- `recorded_by` — FK user; must be `outlet_manager`, `manager` or `owner`
+- `approved_by` — FK user, nullable; required above a threshold
+- `receipt_attachment_id` — FK, nullable
+- `recorded_at` — timestamptz
+
+An expense reduces the cash the day should hold. Without it, every rupee spent from the box
+looks like a shortage at close.
+
 ### day_close
 One row per outlet per business day.
 - `id` — ULID, PK
 - `outlet_id`, `business_date` — FK + DATE, unique together
 - `opened_by`, `opened_at`, `closed_by`, `closed_at`
 - `invoice_count`, `gross_paise`, `taxable_paise`, `tax_paise`
+- `cash_collected_paise`, `cash_expenses_paise`, `cash_deposited_paise`
 - `cash_expected_paise`, `cash_counted_paise`, `cash_variance_paise`
+- expected = collected − expenses − deposited
 - `challans_unbilled` — int; must be 0 before the month closes
 - `delivered_unbilled_count`, `delivered_unbilled_paise` — int; units already sold with
   no invoice, and the money collected against them

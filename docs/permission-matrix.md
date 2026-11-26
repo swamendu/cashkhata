@@ -86,7 +86,7 @@ Every event in 0.2 is checked against this table at the moment it is recorded.
 | Capability | Owner | Manager | Outlet mgr | Duty mgr | Auditor | Data entry | Rep |
 |---|---|---|---|---|---|---|---|
 | `invoice.issue` | Y | Y | Y | Y·D | — | — | — |
-| `invoice.cancel` | Y | Y | R | — | — | — | — |
+| `invoice.cancel` | Y | Y | R | — | — | Y* | — |
 | `invoice.print` | Y | Y | Y | Y·D | — | — | — |
 | `invoice.mark_handed_over` | Y | Y | Y | Y·D | — | — | — |
 | `number.inspect` | Y | Y | — | — | — | — | — |
@@ -101,12 +101,17 @@ Every event in 0.2 is checked against this table at the moment it is recorded.
 | `cash.receive` | Y | Y | Y | — | — | — | — |
 | `cash.deposit` | Y | Y | Y | — | — | — | — |
 | `cash.variance.note` | Y | Y | Y | — | — | — | — |
+| `cash.expense` | Y | Y | Y | — | — | — | — |
 | `day.open` | Y | Y | Y | Y·D | — | — | — |
 | `day.close` | Y | Y | Y | — | — | — | — |
 | `month.close` | Y | Y | — | — | — | — | — |
 
 `*` The rep may take money **only when no manager is present**, and the event records that
 fact. It is the one place a rep touches cash, and the console sees it immediately.
+
+`*` on `invoice.cancel`: the data entry executive may cancel **only with the owner's
+permission**, and the permission is recorded on the cancellation itself — who granted it,
+when, and why. Without that record the cancellation is refused.
 
 ### Credit
 
@@ -128,7 +133,8 @@ fact. It is the one place a rep touches cash, and the console sees it immediatel
 | `stock.write_off` | Y | R | — | — | — | — | — |
 | `stock.audit_start` | Y | Y | Y | — | Y | — | — |
 | `stock.audit_count` | Y | Y | Y | — | Y | — | — |
-| `stock.audit_approve` | Y | Y | — | — | — | — | — |
+| `stock.scan` | Y | Y | Y | Y·D | Y | — | Y (own brand) |
+| `stock.audit_approve` | Y | Y | — | — | Y | — | — |
 | `stock.view` | Y | Y | Y | Y | Y | — | Y (own brand) |
 
 ### Schemes and claims
@@ -165,7 +171,7 @@ These are not preferences. Each one closes a specific way to steal or to hide a 
 | Rule | Why |
 |---|---|
 | The outlet manager **never approves** — not a discount, a scheme, a variance, a credit limit or a write-off | He is the one who benefits from the loophole, and he is the one who would be trusted to catch it |
-| Whoever **counts** the stock cannot **approve** the variance | Otherwise a shortage is a one-person decision |
+| Whoever **holds** the stock cannot **approve** the variance — the rep scans serials, the auditor approves | Otherwise a shortage is a one-person decision, made by the person standing next to the shelf |
 | Whoever **enters** a scheme cannot **approve** it | An invented scheme is a discount with a paper trail that looks legitimate |
 | Whoever **collects** cash cannot **receive** it into the bank | The handover needs two people, or it is not a handover |
 | `credit.write_off` is the owner's alone | Writing off a debt is giving away money |
@@ -208,12 +214,21 @@ The narrowest role, and deliberately so:
 
 ---
 
-## Open questions
+## Decisions taken
+
+| # | Question | Decision |
+|---|---|---|
+| P1 | May the outlet manager receive cash from a rep? | **Yes.** He is at the counter, and he also deposits it. He cannot receive his own collection without a second person, though. |
+| P2 | Who may cancel an invoice? | **Manager, owner, or the data entry executive with the owner's permission.** Never the outlet manager except as a request. |
+| P3 | May a duty manager apply a discount within the limit? | **Yes**, tagged, and within the brand limit only. No approvals. |
+| P4 | May a stock auditor see customer names? | **No.** Serials and counts only. |
+| P6 | Who scans serials during an audit? | **The brand rep scans his own brand's physical stock** and the system matches it. The stock auditor reviews the variance and approves it. The outlet manager does neither. |
+| P7 | Who may see customer data? | **The owner only.** Not the manager, not the outlet manager, not data entry. |
+| P8 | Are cash expenses paid out of the box recorded? | **Yes** — every rupee that leaves the cash box for a shop expense is entered on the console and reduces the cash expected at close. |
+
+## Still open
 
 | # | Question | Assumed |
 |---|---|---|
-| P1 | May the outlet manager **receive** cash from a rep, or must a manager above? | Yes — he is the one at the counter. Otherwise the chain stalls whenever the manager is out. |
-| P2 | Who may **cancel an invoice**? | Manager above or owner. The outlet manager may only request it. A cancelled invoice is a tax event. |
-| P3 | May a **duty manager** apply a discount within the brand limit? | Yes, tagged, and only within the limit. No approvals. |
-| P4 | May a **stock auditor** see customer names on sold units? | No. Serials and counts only. |
-| P5 | Is a **two-person rule** needed for write-offs above a value? | Assumed yes above a threshold you set, since a write-off is the easiest way to hide a stolen handset. |
+| P5 | Is a **two-person rule** needed for write-offs above a value? | Yes above a threshold you set. A write-off is the easiest way to hide a stolen handset. |
+| P9 | Does the **stock auditor's variance approval** replace the manager's, or does a large variance still need a manager above? | Replaces it up to a threshold; above that, the manager above co-signs. Needs your number. |
