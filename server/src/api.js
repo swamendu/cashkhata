@@ -146,6 +146,8 @@ export async function handle(store, req, res, url) {
         lines: lines.map((l) => ({
           sl: l.sl_no, sku: l.sku_id, description: l.description, hsn: l.hsn, qty: l.qty,
           rate: rupees(l.rate_incl_tax_paise), taxable: rupees(l.taxable_paise),
+          discount: rupees(l.discount_paise),
+          discount_pct: l.discount_bp ? (l.discount_bp / 100).toFixed(2).replace(/\.00$/, "") : "",
           gst_pct: (l.gst_bp / 100).toFixed(0),
           cgst: rupees(l.cgst_paise), sgst: rupees(l.sgst_paise), amount: rupees(l.amount_paise),
           serial: l.serial,
