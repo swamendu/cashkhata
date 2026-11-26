@@ -25,7 +25,8 @@ Nothing is built yet. The design is settled; the build is planned in bricks.
 
 - [x] 0.1 Entity schema - draft, awaiting correction
 - [x] 0.2 Event catalogue - draft, awaiting correction
-- [ ] 0.3 Metric definitions - next
+- [x] 0.3 Metric definitions - draft, awaiting correction
+- [ ] 0.4 Permission matrix - next
 - [ ] 0.3 Metric definitions
 - [ ] 0.4 Permission matrix
 - [ ] 0.5 Sync contract
@@ -37,6 +38,7 @@ Nothing is built yet. The design is settled; the build is planned in bricks.
 - `docs/system-design.md` - every decision taken, and what remains open
 - `docs/entity-schema.md` - brick 0.1, the entities and the invariants they must hold
 - `docs/event-catalogue.md` - brick 0.2, every event, its payload, and who may emit it
+- `docs/metrics.md` - brick 0.3, every number the console shows, defined once
 - `docs/system-design.pdf` - the design with three flowcharts
 - `docs/system-design-deck.html` - the design as a slide deck
 
