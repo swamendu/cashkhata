@@ -64,6 +64,10 @@ Then open `http://localhost:8080` and sign in with a demo phone number — `9000
 for the owner, `9000030001` for the outlet manager. **There is no password in this
 build**; the PIN arrives with real authentication. Each role lands on a different home.
 
+The counter's path is live: tap a queue entry, see what the customer must confirm, take
+the money, and issue the invoice. Money the rep already took at capture is adopted onto
+the bill rather than collected twice.
+
 SQLite via sql.js (WebAssembly), so there is no native build and nothing to compile.
 One file is the whole database.
 

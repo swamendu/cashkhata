@@ -1,5 +1,5 @@
 // cashkhata console. Vanilla, no build step: what you edit is what runs.
-const BUILD = "0.2.0 · 2026-11-26T13:45Z";
+const BUILD = "0.3.0 · 2026-11-26T15:10Z";
 const app = document.getElementById("app");
 const token = () => localStorage.getItem("ck_token");
 
@@ -62,6 +62,77 @@ function renderLogin(msg = "") {
   document.querySelectorAll("[data-phone]").forEach((b) => (b.onclick = () => submit(b.dataset.phone)));
 }
 
+const state = { view: "queue", ref: null, invoice: null, payments: [], busy: false };
+
+function renderBill(me) {
+  const r = state.ref;
+  const total = r.price_quoted;
+  const alreadyPaid = Math.round(Number(r.paid || 0) * 100);
+  const paid = state.payments.reduce((a, p) => a + p.amount_paise, 0);
+  const due = Math.round(Number(total) * 100) - alreadyPaid - paid;
+  shell("Bill", me, `
+    <h1>Bill this sale <span class="tag">${esc(r.outlet)}</span></h1>
+    <p class="sub">Show this to the customer before you take money.</p>
+    <div class="card">
+      <div class="row"><span><b>${esc(r.customer)}</b><br><span class="sub" style="margin:0">${esc(r.phone)}</span></span></div>
+      <div class="row"><span>${esc(r.product)}</span></div>
+      <div class="row"><span>Quoted</span><span class="amt">${money(total)}</span></div>
+      <div class="row"><span>Rep</span><span class="tag">${esc(r.rep)}</span></div>
+      ${alreadyPaid > 0 ? `<div class="row"><span>Already paid at capture</span><span class="amt">${money((alreadyPaid / 100).toFixed(2))}</span></div>` : ""}
+      <div class="row"><span class="tag">${esc(r.ref)}</span></div>
+    </div>
+    <h2>Payment</h2>
+    ${state.payments.map((p) => `<div class="row"><span>${esc(p.mode.toUpperCase())}</span><span class="amt">${money((p.amount_paise / 100).toFixed(2))}</span></div>`).join("")}
+    <div class="row"><span><b>Due</b></span><span class="amt">${money((due / 100).toFixed(2))}</span></div>
+    ${due > 0 ? `<button class="primary" id="cashfull">Take ${money((due / 100).toFixed(2))} in cash</button>
+      <button class="ghost" id="upifull">Take ${money((due / 100).toFixed(2))} by UPI</button>
+      <button class="ghost" id="cardfull">Take ${money((due / 100).toFixed(2))} by card</button>` : ""}
+    ${due === 0 ? `<button class="primary" id="issue">Issue invoice</button>` : ""}
+    <button class="ghost" id="back">Back to the queue</button>
+    ${state.error ? `<div class="err">${esc(state.error)}</div>` : ""}`);
+  const take = (mode) => () => { state.payments.push({ mode, amount_paise: due }); render(); };
+  const on = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+  on("cashfull", take("cash"));
+  on("upifull", take("upi"));
+  on("cardfull", take("card"));
+  on("back", () => { state.view = "queue"; state.payments = []; state.error = null; render(); });
+  on("issue", async () => {
+    if (state.busy) return;
+    state.busy = true;
+    try {
+      const out = await api("/api/invoices", {
+        method: "POST",
+        headers: { "idempotency-key": `bill-${r.ref}-${Date.now()}` },
+        body: JSON.stringify({ sale_request_id: r.ref, payments: state.payments }),
+      });
+      state.invoice = out.invoice_no;
+      state.view = "invoice";
+      state.payments = [];
+    } catch (e) { state.error = e.message; }
+    state.busy = false;
+    render();
+  });
+}
+
+async function renderInvoice(me) {
+  const inv = await api("/api/invoices/" + encodeURIComponent(state.invoice));
+  shell("Invoice", me, `
+    <h1>Invoice issued</h1>
+    <p class="sub">Original for recipient.</p>
+    <div class="card">
+      <div class="row"><span>Number</span><span class="amt">${esc(inv.invoice_no)}</span></div>
+      <div class="row"><span>Date</span><span>${esc(inv.date)}</span></div>
+      ${inv.lines.map((l) => `<div class="row"><span>${esc(l.description)}<br><span class="sub" style="margin:0">${esc(l.serial)}</span></span><span class="amt">${money(l.amount)}</span></div>`).join("")}
+      <div class="row"><span>Taxable</span><span>${money(inv.totals.taxable)}</span></div>
+      <div class="row"><span>CGST</span><span>${money(inv.totals.cgst)}</span></div>
+      <div class="row"><span>SGST</span><span>${money(inv.totals.sgst)}</span></div>
+      <div class="row"><span><b>Total</b></span><span class="amt">${money(inv.totals.total)}</span></div>
+    </div>
+    <button class="primary" onclick="window.print()">Print</button>
+    <button class="ghost" id="again">Back to the queue</button>`);
+  document.getElementById("again").onclick = () => { state.view = "queue"; state.invoice = null; render(); };
+}
+
 const PLACEHOLDER = {
   "/home/audit": ["Audit workspace", "Scan a shelf, count it, rule on the difference. Brick 6."],
   "/home/schemes": ["Schemes and claims", "Circulars in, claims out. Brick 7."],
@@ -95,19 +166,31 @@ async function render() {
   }
 
   if (path.startsWith("/home/counter")) {
+    if (state.view === "bill") return renderBill(me);
+    if (state.view === "invoice") return renderInvoice(me);
     const rows = await api("/api/queue");
-    return shell("Queue", me, `
+    shell("Queue", me, `
       <h1>The queue <span class="tag">${esc(me.role.replace(/_/g, " "))}</span></h1>
       <p class="sub">Oldest first. Nothing here is a bill yet.</p>
       ${rows.length ? rows.map((r) => `
-        <div class="card">
+        <div class="card tap" data-ref="${esc(r.ref)}">
           <div class="row"><span><b>${esc(r.customer)}</b><br><span class="sub" style="margin:0">${esc(r.phone)}</span></span><span class="amt">${money(r.price_quoted)}</span></div>
           <div class="row"><span>${esc(r.product)}</span><span class="tag">${esc(r.outlet)}</span></div>
           <div class="row"><span class="tag">${esc(r.ref)}</span><span class="tag">${esc(r.rep)}</span></div>
         </div>`).join("") : `<div class="empty">No pending entries.</div>`}
       <h2>Search</h2>
-      <input placeholder="Customer phone number">
-      <p class="sub" style="margin-top:10px">Billing is brick 4.</p>`);
+      <input id="search" placeholder="Customer phone number">
+      <p class="sub" style="margin-top:10px">Tap an entry to bill it.</p>`);
+    document.querySelectorAll("[data-ref]").forEach((el) => {
+      el.onclick = () => {
+        state.ref = rows.find((x) => x.ref === el.dataset.ref);
+        state.payments = [];
+        state.error = null;
+        state.view = "bill";
+        render();
+      };
+    });
+    return;
   }
 
   const p = PLACEHOLDER[path] || ["Home", "Nothing here yet."];

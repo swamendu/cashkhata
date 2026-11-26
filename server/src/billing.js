@@ -40,11 +40,17 @@ export async function billSaleRequest(store, { saleRequestId, payments, billedBy
   });
   const totals = invoiceTotals([line], 0);
 
-  const paid = (payments || []).reduce((a, p) => a + p.amount_paise, 0);
+  // money taken at capture belongs to this bill — never collect it twice
+  const prepaid = await store.all(
+    "SELECT id, amount_paise, mode FROM payments WHERE sale_request_id = ?", [req.id]);
+  const prepaidTotal = prepaid.reduce((a, p) => a + p.amount_paise, 0);
+
+  const paid = (payments || []).reduce((a, p) => a + p.amount_paise, 0) + prepaidTotal;
   const credit = (payments || []).filter((p) => p.mode === "credit")
     .reduce((a, p) => a + p.amount_paise, 0);
   if (paid !== totals.totalPaise) {
-    throw new BillingError(`payments total ${paid} but the bill is ${totals.totalPaise}`, 422);
+    throw new BillingError(
+      `payments total ${paid} (including ${prepaidTotal} already taken) but the bill is ${totals.totalPaise}`, 422);
   }
   if (credit > 0) {
     const cust = await store.get("SELECT * FROM customers WHERE id = ?", [req.customer_id]);
@@ -68,6 +74,12 @@ export async function billSaleRequest(store, { saleRequestId, payments, billedBy
       [`${invoiceNo}-1`, invoiceNo, 1, sku.id, sku.description, sku.hsn, 1, sku.uom,
        req.price_quoted_paise, line.discountPaise, discountBp, req.price_quoted_paise,
        line.taxablePaise, sku.gst_bp, line.cgstPaise, line.sgstPaise, line.amountPaise]);
+
+    // adopt what was already taken against the queue entry
+    for (const p of prepaid) {
+      await store.run("UPDATE payments SET invoice_no = ?, sale_request_id = NULL WHERE id = ?",
+        [invoiceNo, p.id]);
+    }
 
     let i = 0;
     for (const p of payments) {

@@ -72,16 +72,34 @@ test("a rep cannot bill", async () => {
   assert.equal(out.status, 403);
 });
 
-test("an entry cannot be billed twice under a different request id", async () => {
+test("money taken at capture is adopted, not collected twice", async () => {
   const t = await login("9000030001");
-  const first = await bill(t, "req-5", {
-    sale_request_id: "S03/SO2627/01120",
-    payments: [{ mode: "upi", amount_paise: 1599900, utr: "UTR1234" }],
-  });
-  assert.equal(first.status, 201);
-  const again = await bill(t, "req-6", {
+  // this entry was already paid by the rep at capture: 15,999 by UPI
+  const out = await bill(t, "req-5", { sale_request_id: "S03/SO2627/01120", payments: [] });
+  assert.equal(out.status, 201);
+  const linked = await store.get(
+    "SELECT invoice_no, sale_request_id FROM payments WHERE id = ?", ["PAY-SR01120"]);
+  assert.equal(linked.invoice_no, out.body.invoice_no, "the prepaid payment moved onto the bill");
+  assert.equal(linked.sale_request_id, null);
+
+  // and asking for the money again is refused, because it is already paid
+  const twice = await bill(t, "req-5b", {
     sale_request_id: "S03/SO2627/01120",
     payments: [{ mode: "upi", amount_paise: 1599900 }],
+  });
+  assert.equal(twice.status, 409);
+});
+
+test("an entry cannot be billed twice under a different request id", async () => {
+  const t = await login("9000030001");
+  const first = await bill(t, "req-6", {
+    sale_request_id: "S01/SO2627/04581",
+    payments: [],
+  });
+  assert.equal(first.status, 201);
+  const again = await bill(t, "req-7", {
+    sale_request_id: "S01/SO2627/04581",
+    payments: [],
   });
   assert.equal(again.status, 409);
   assert.match(again.body.error, /already billed/);
@@ -89,9 +107,31 @@ test("an entry cannot be billed twice under a different request id", async () =>
 
 test("credit beyond the customer's limit is refused", async () => {
   const t = await login("9000030001");
-  const out = await bill(t, "req-7", {
-    sale_request_id: "S01/SO2627/04581",
-    payments: [{ mode: "credit", amount_paise: 99999999 }],
+  // a 36,990 AC on credit for a customer whose limit is 30,000
+  await store.run(`INSERT INTO sale_requests (id,ref,outlet_id,rep_user_id,rep_brand_id,customer_id,
+    sku_id,price_quoted_paise,payment_intent,status,created_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+    ["S01/SO2627/04599", "S01/SO2627/04599", "S01", "U-102", "BR-SAM", "C-07",
+     "SKU-VAC15", 3699000, "CREDIT", "pending", "2026-11-24"]);
+  const out = await bill(t, "req-8", {
+    sale_request_id: "S01/SO2627/04599",
+    payments: [{ mode: "credit", amount_paise: 3699000 }],
   });
-  assert.equal(out.status, 422); // the payment does not match the bill either
+  assert.equal(out.status, 403);
+  assert.match(out.body.error, /limit/);
+});
+
+test("a customer with no credit line cannot take goods on credit", async () => {
+  const t = await login("9000030001");
+  await store.run(`INSERT INTO sale_requests (id,ref,outlet_id,rep_user_id,rep_brand_id,customer_id,
+    sku_id,price_quoted_paise,payment_intent,status,created_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+    ["S01/SO2627/04600", "S01/SO2627/04600", "S01", "U-102", "BR-SAM", "C-01",
+     "SKU-F56", 1949900, "CREDIT", "pending", "2026-11-24"]);
+  const out = await bill(t, "req-9", {
+    sale_request_id: "S01/SO2627/04600",
+    payments: [{ mode: "credit", amount_paise: 1949900 }],
+  });
+  assert.equal(out.status, 403);
+  assert.match(out.body.error, /no credit line/);
 });

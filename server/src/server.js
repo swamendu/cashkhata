@@ -7,8 +7,8 @@ import { openDatabase } from "./db.js";
 import { handle } from "./api.js";
 import { loadSeed } from "./seed.js";
 
-export const VERSION = "0.2.0";
-export const BUILD = "2026-11-26T13:45Z";
+export const VERSION = "0.3.0";
+export const BUILD = "2026-11-26T15:10Z";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const PUBLIC = resolve(here, "..", "public");

@@ -131,6 +131,8 @@ export async function handle(store, req, res, url) {
         SELECT q.ref, q.outlet_id, q.rep_user_id, q.customer_id, q.sku_id,
                c.name AS customer_name, c.phone AS customer_phone,
                s.description AS product, u.name AS rep_name,
+               COALESCE((SELECT SUM(p.amount_paise) FROM payments p
+                         WHERE p.sale_request_id = q.id), 0) AS paid_paise,
                q.price_quoted_paise, q.status, q.created_at
         FROM sale_requests q
         LEFT JOIN customers c ON c.id = q.customer_id
@@ -140,7 +142,8 @@ export async function handle(store, req, res, url) {
       return send(200, rows.map((r) => ({
         ref: r.ref, outlet: r.outlet_id, rep: r.rep_name || r.rep_user_id,
         customer: r.customer_name, phone: r.customer_phone, product: r.product,
-        price_quoted: rupees(r.price_quoted_paise), status: r.status,
+        price_quoted: rupees(r.price_quoted_paise),
+        paid: rupees(r.paid_paise || 0), status: r.status,
       })));
     }
 
