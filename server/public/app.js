@@ -1,5 +1,5 @@
 // cashkhata console. Vanilla, no build step. One state object, one render.
-const BUILD = "0.9.0 · 2026-11-26T18:20Z";
+const BUILD = "0.9.1 · 2026-11-26T18:45Z";
 const app = document.getElementById("app");
 const state = { token: localStorage.getItem("ck_token"), view: "home", ref: null, payments: [], invoice: null, error: "", loading: false };
 const token = () => state.token;
@@ -189,6 +189,18 @@ async function renderOwner(me) {
 }
 
 /* ---------------------------------------------------------------- invoice */
+const GRID = `<svg class="grid" viewBox="0 0 595 842" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">
+  <g fill="none" stroke="#000" stroke-width="0.7">
+    <rect x="20" y="20" width="555" height="800"/>
+    <path d="M20 40H575 M20 127H575 M20 203H575 M20 223H575 M20 566H575 M20 740H575"/>
+    <path d="M297.5 40H575 M297.5 165H575"/>
+    <path d="M297.5 40V203 M436.2 40V203"/>
+    <path d="M50 203V566 M250 203V566 M300 203V566 M360 203V566 M430 203V566 M480 203V566"/>
+    <path d="M480 566V698"/>
+    <path d="M480 584H575 M480 602H575 M480 620H575 M480 638H575 M480 656H575 M480 674H575"/>
+  </g>
+</svg>`;
+
 const rule = (x, y, w) => `<div class="ln" style="left:${x}pt;top:${y}pt;width:${w}pt"></div>`;
 const vrule = (x, y, h) => `<div class="ln v" style="left:${x}pt;top:${y}pt;height:${h}pt"></div>`;
 const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
@@ -241,13 +253,7 @@ async function renderInvoice(me) {
     </div>
 
     <div class="sheetwrap"><div class="invx" id="sheet">
-      ${rule(20,40,555)}${rule(20,127,555)}${rule(20,203,555)}${rule(20,223,555)}${rule(20,566,555)}
-      ${rule(297.5,83.5,277.5)}${rule(297.5,165,277.5)}
-      ${vrule(297.5,40,163)}${vrule(436.2,40,163)}
-      ${[50,250,300,360,430,480].map((x) => vrule(x,203,363)).join("")}
-      ${[584,602,620,638,656,674].map((y) => rule(480,y,95)).join("")}
-      ${[566,584,602,620,638,656,674].map((y) => vrule(480,y,18)).join("")}
-      ${rule(20,740,460)}${rule(360,740,215)}
+      ${GRID}
 
       <div class="t" style="left:0;top:22pt;width:595pt;text-align:center;font-size:14pt">TAX INVOICE</div>
 
@@ -303,8 +309,8 @@ async function renderInvoice(me) {
       <div class="t s8" style="left:25pt;top:744.6pt">Declaration: We declare this invoice shows the actual price of goods.</div>
       <div class="t s8" style="left:25pt;top:754.6pt">Subject to Cuttack Jurisdiction</div>
       <div class="t s8" style="left:25pt;top:767.6pt;font-weight:700">GOODS ONCE SOLD CANNOT BE RETURNED</div>
-      <div class="t" style="left:422.8pt;top:750.7pt;font-size:10pt">For, ${esc(sl.name || "")}</div>
-      <div class="t" style="left:421pt;top:800.7pt;font-size:10pt">Authorised Signatory</div>
+      <div class="t r" style="left:360pt;top:750.7pt;width:195pt;font-size:10pt">For, ${esc(sl.name || "")}</div>
+      <div class="t r" style="left:360pt;top:800.7pt;width:195pt;font-size:10pt">Authorised Signatory</div>
       <div class="t" style="left:0;top:827.6pt;width:595pt;text-align:center;font-size:8pt">Computer generated invoice.</div>
     </div></div>`);
   document.getElementById("print").onclick = () => window.print();

@@ -125,7 +125,7 @@ input:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px rgba(43,70
   background:linear-gradient(to top, var(--bg) 65%, rgba(244,246,249,0))}
 
 /* ---- the invoice: a 1:1 reproduction of the shop's own paper (595x842pt) ---- */
-.invx{position:relative;width:595pt;height:842pt;background:#fff;border:1px solid #000;
+.invx{position:relative;width:595pt;height:842pt;background:#fff;
   font-family:Roboto,"Helvetica Neue",Arial,sans-serif;color:#000;font-size:9pt;line-height:1.2;overflow:hidden}
 .invx .t{position:absolute;white-space:pre}
 .invx .t.r{text-align:right}
@@ -133,8 +133,7 @@ input:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px rgba(43,70
 .invx .t.big{font-weight:600}
 .invx .s8{font-size:8pt}
 .invx .s9{font-size:9pt}
-.invx .ln{position:absolute;border-top:.6pt solid #000}
-.invx .ln.v{border-top:0;border-left:.6pt solid #000;width:0}
+.invx .grid{position:absolute;left:0;top:0;width:595pt;height:842pt;display:block}
 
 /* states */
 .empty{text-align:center;padding:44px 20px;color:var(--mute)}
@@ -161,5 +160,5 @@ footer{padding:8px 16px 26px;text-align:center;color:var(--faint);font-size:11px
 .sheetwrap .invx{flex:none}
 @media print{
   .sheetwrap{overflow:visible;margin:0;padding:0}
-  .sheetwrap .invx{margin:0;border:0}
+  .sheetwrap .invx{margin:0;border:0;box-shadow:none}
 }
