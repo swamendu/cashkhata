@@ -11,12 +11,15 @@ export async function loadSeed(store, seedPath) {
 
   await store.transaction(async () => {
     for (const r of seed.registrations) {
-      await store.run("INSERT INTO gst_registrations (id,gstin,legal_name,state_code,note) VALUES (?,?,?,?,?)",
-        [r.registration, r.gstin, r.legal_name, String(r.state_code), r.note ?? null]);
+      await store.run("INSERT INTO gst_registrations (id,gstin,legal_name,state_code,note,pan) VALUES (?,?,?,?,?,?)",
+        [r.registration, r.gstin, r.legal_name, String(r.state_code), r.note ?? null,
+         r.pan || r.gstin.slice(2, 12)]);
     }
     for (const o of seed.outlets) {
-      await store.run("INSERT INTO outlets (id,name,gst_registration_id,district,pincode) VALUES (?,?,?,?,?)",
-        [o.outlet, o.name, o.registration, o.district, String(o.pincode)]);
+      await store.run(`INSERT INTO outlets (id,name,gst_registration_id,district,pincode,
+        bank_account_name,bank_account_no,bank_ifsc) VALUES (?,?,?,?,?,?,?,?)`,
+        [o.outlet, o.name, o.registration, o.district, String(o.pincode),
+         "cashkhata Retail LLP", "0244209300000200", "PUNB0024420"]);
     }
     const demo = [
       ["U-001", "Owner", "9000000001", "owner"],

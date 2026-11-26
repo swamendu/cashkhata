@@ -110,7 +110,8 @@ export async function handle(store, req, res, url) {
       if (!inv) return send(404, { error: "no such invoice" });
       const lines = await store.all("SELECT * FROM invoice_lines WHERE invoice_no = ? ORDER BY sl_no", [no]);
       const outlet = await store.get(`
-        SELECT o.id, o.name, o.district, o.pincode, r.legal_name, r.gstin, r.state_code
+        SELECT o.id, o.name, o.district, o.pincode, o.bank_account_name, o.bank_account_no,
+               o.bank_ifsc, r.legal_name, r.gstin, r.state_code, r.pan
         FROM outlets o JOIN gst_registrations r ON r.id = o.gst_registration_id
         WHERE o.id = ?`, [inv.outlet_id]);
       const customer = inv.customer_id
@@ -122,7 +123,10 @@ export async function handle(store, req, res, url) {
         seller: outlet ? {
           name: outlet.legal_name || outlet.name, counter: outlet.name,
           address: [outlet.district, outlet.pincode].filter(Boolean).join(" - "),
-          gstin: outlet.gstin, state_code: String(outlet.state_code),
+          gstin: outlet.gstin, pan: outlet.pan || "", state_code: String(outlet.state_code),
+          bank: outlet.bank_account_name
+            ? `${outlet.bank_account_name} · A/c ${outlet.bank_account_no} · IFSC ${outlet.bank_ifsc}`
+            : "",
         } : null,
         buyer: customer ? { name: customer.name, phone: customer.phone } : null,
         totals: {
@@ -130,6 +134,13 @@ export async function handle(store, req, res, url) {
           sgst: rupees(inv.sgst_paise), round_off: rupees(inv.round_off_paise),
           total: rupees(inv.total_paise),
         },
+        payments: (await store.all(
+          "SELECT mode, amount_paise FROM payments WHERE invoice_no = ? ORDER BY id", [no]))
+          .map((p) => ({ mode: p.mode, amount: rupees(p.amount_paise) })),
+        rep: inv.sale_request_id
+          ? (await store.get(`SELECT u.name FROM sale_requests q JOIN users u ON u.id = q.rep_user_id
+                              WHERE q.id = ?`, [inv.sale_request_id]))?.name || ""
+          : "",
         lines: lines.map((l) => ({
           sl: l.sl_no, sku: l.sku_id, description: l.description, hsn: l.hsn, qty: l.qty,
           rate: rupees(l.rate_incl_tax_paise), taxable: rupees(l.taxable_paise),
