@@ -45,6 +45,7 @@ loads the seed day, and its money maths and reconciliation gates pass in CI.
 - `docs/permission-matrix.md` - brick 0.4, every capability and who may use it
 - `docs/sync-contract.md` - brick 0.5, retries, idempotency and the in-flight bill
 - `docs/screens.md` - brick 0.6, every screen and what it must show
+- `docs/deploy.md` - Neon + Render, step by step, and how to prove the data persists
 - `server/` - brick 1, the server skeleton: schema, money maths, API
 - `seed/day1.json` - the synthetic day, in paise
 - `docs/system-design.pdf` - the design with three flowcharts
