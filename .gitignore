@@ -1,0 +1,35 @@
+# --- Android ---
+*.iml
+.gradle/
+.idea/
+.kotlin/
+build/
+captures/
+.cxx/
+local.properties
+*.jks
+*.keystore
+google-services.json
+
+# --- Server / console ---
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+
+# --- Python, if the server ends up there ---
+__pycache__/
+*.py[cod]
+.venv/
+
+# --- OS / editor ---
+.DS_Store
+Thumbs.db
+.vscode/
+
+# --- Never commit: real bills, seed data, customer documents ---
+/data/
+/samples/
+/invoices/
