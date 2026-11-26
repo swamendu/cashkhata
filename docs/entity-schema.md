@@ -203,7 +203,8 @@ through every state.
 - `state` — enum (below)
 - `cost_paise` — int, landed cost
 - `received_at`, `sold_at`, `written_off_at` — timestamptz
-- `current_invoice_line_id` — FK, set when sold
+- `delivered_at` — timestamptz, when the goods physically left the shop
+- `current_invoice_line_id` — FK, **nullable**; null while delivered but unbilled
 - `rtv_reference` — text, brand return authorisation
 
 ```
@@ -214,6 +215,12 @@ state: in_stock | reserved | sold | defective | with_brand_rtv
 Non-serialised accessories (a soundbar box, 45 pieces) still get one `stock_unit` each
 when they carry a serial; otherwise they are counted as `sku` quantity in
 `stock_audit_line`. **Open:** whether every accessory must be serialised — see Q6.
+
+**`sold` means "left the shop", not "invoiced".** A customer in a hurry takes the goods
+and comes back days later for the invoice, so `state = sold` with
+`current_invoice_line_id = null` is a normal condition, not a hole. The shelf count
+stays honest and the unbilled units surface as an exception until the counter bills
+them. This keeps the seven settled states intact instead of inventing an eighth.
 
 ### stock_movement
 Append-only history of a unit. Never updated, never deleted.
@@ -248,7 +255,9 @@ A shelf count session.
 
 ### How the flow runs
 
-The rep never bills. He creates a temporary queue entry; the counter bills it.
+The rep never bills and never issues a number. He creates a temporary queue entry; the
+counter bills it. He may, in the cases below, hold the customer's money in the
+meantime.
 
 1. The rep captures on his phone — customer phone and name, the specific serialised
    unit, the price quoted, the payment intent. That creates **one queue entry,
@@ -262,6 +271,29 @@ The rep never bills. He creates a temporary queue entry; the counter bills it.
 7. The invoice is issued and handed over; the queue entry closes as `billed`.
 
 The entry is temporary. The invoice is the record.
+
+### When the money arrives before the invoice
+
+Three cases the flow has to survive, all normal at a busy outlet.
+
+**A · The manager is absent and the cash box is locked.** The rep takes the customer's
+money, records it against the queue entry, and holds it. The entry sits in `holding` —
+a visible liability, not a silent one. The next day he hands it over and updates the
+entry. The handover carries the day the money was *collected* and the day it was
+*received*, and those are different dates.
+
+**B · The counter is packed.** Forty or fifty customers, two or three in a hurry. They
+pay — cash, card, UPI, finance, any mix — the rep records the amount and the reference
+(UTR, auth code, loan number) against the queue entry, and they take the goods and
+leave. The invoice is issued when they come back, possibly days later. Warranty runs
+from `delivery_date`, the day they walked out, not the day the invoice was printed.
+
+**C · It is the last two days of the month.** A delivery that would normally wait for
+the customer's return cannot: the invoice must be raised in the month it was sold, not
+carried into the next. Because the payment is already taken and the details were
+verified at capture, the counter can bill it without the customer standing there. That
+is the one case where an invoice legitimately precedes the customer seeing it, and it
+must be recorded as such.
 
 
 ### customer
@@ -349,15 +381,24 @@ The counter's document. The only issuer of numbers.
 Split payments are first class — the design's worked example is cash + card + finance
 on one sale.
 - `id` — ULID, PK
-- `invoice_id` — FK
+- `sale_request_id` — FK, nullable; the payment taken at capture, before any invoice
+- `invoice_id` — FK, nullable; set when the sale is billed
+- Constraint: at least one of the two is set; once a prepaid capture is billed, both are
 - `mode` — enum `cash | card | upi | cheque | finance | credit_note | adjustment`
 - `amount_paise` — int
+- `utr` — text; the reference the customer can quote — UPI UTR, NEFT reference
 - `ref_no`, `auth_no`, `bank_name`, `branch_name`, `card_type`, `cheque_date` — text/null
 - `finance_provider`, `loan_no`, `tenure_months`, `down_payment_paise` — finance only
-- `received_by_user_id`, `received_at`
+- `collected_by_user_id` — FK; the rep when he took it, the manager at the counter
+- `received_at` — timestamptz, when the money was taken
+- `handover_line_id` — FK, nullable; set when the cash part enters a handover
 
 The live invoice prints ten payment columns and uses one. UPI and finance have no
 field at all on it.
+
+**Payment outlives its parent.** A payment can exist for days with no invoice at all,
+which is why it hangs off the queue entry first and the invoice second rather than the
+other way round.
 
 ### discount_approval
 The paper trail for the one thing that is easiest to abuse.
@@ -378,7 +419,8 @@ The paper trail for the one thing that is easiest to abuse.
 The chain that must never break silently: collected → handover → received → deposited.
 - `id` — ULID, PK
 - `outlet_id`, `rep_user_id` — FK
-- `business_date` — DATE
+- `business_date` — DATE, the day the money was collected
+- `handover_date` — DATE, the day it was actually handed over; often the next day
 - `declared_paise` — int, what the rep says he holds
 - `cash_paise`, `card_paise`, `upi_paise` — int, the declared mix
 - `state` — enum `collected | handover_declared | received | deposited | holding`
@@ -389,6 +431,16 @@ The chain that must never break silently: collected → handover → received �
 
 `holding` is the visible liability when no manager is present to receive.
 
+### cash_handover_line
+The envelope must be provable line by line, or a variance has no owner.
+- `id` — ULID, PK
+- `cash_handover_id` — FK
+- `payment_id` — FK, unique; one payment sits in exactly one handover
+- `amount_paise` — int
+
+Handing over "₹47,300" means nothing. Handing over twelve payments that sum to ₹47,300,
+each traceable to a bill, is a reconciliation.
+
 ### day_close
 One row per outlet per business day.
 - `id` — ULID, PK
@@ -397,6 +449,9 @@ One row per outlet per business day.
 - `invoice_count`, `gross_paise`, `taxable_paise`, `tax_paise`
 - `cash_expected_paise`, `cash_counted_paise`, `cash_variance_paise`
 - `challans_unbilled` — int; must be 0 before the month closes
+- `delivered_unbilled_count`, `delivered_unbilled_paise` — int; units already sold with
+  no invoice, and the money collected against them
+- `cash_holding_paise` — int; money a rep is still holding
 - `status` — enum `open | closed | reopened`
 - `closed_by` must be `manager` or `owner`; the outlet manager cannot close a month
 
@@ -486,11 +541,14 @@ The sync and audit spine. Append-only.
 ### exception (derived, not stored)
 Not a table. A query over the others, because a stale flag is worse than no flag.
 - unbilled challans ageing past 2 days
+- units `sold` with no invoice, ageing past 2 days
+- payments with no invoice, ageing past 2 days
+- cash in `holding` for more than one business day
+- month-end: `challans_unbilled > 0` after the 25th countdown
+- month-end: `delivered_unbilled_count > 0` inside the last two days of the month
 - claims past `deadline_date` and not submitted
-- cash in `holding` state
 - `cash_handover` variances above zero
 - stock units `reserved` with no open `sale_request`
-- month-end: `challans_unbilled > 0` after the 25th countdown
 
 ---
 
@@ -516,6 +574,14 @@ The database must refuse these, not the form:
 12. `day_close` cannot reach `closed` while `challans_unbilled > 0` in month-end.
 13. No `customer` field appears in a generated filename.
 14. `event` rows are never updated or deleted.
+15. A `payment` carries a `sale_request_id` or an `invoice_id`, never neither. Once
+    billed it carries both.
+16. A `cash` payment belongs to exactly one `cash_handover_line`, or to none when the
+    counter took it directly.
+17. A unit `sold` with no `current_invoice_line_id` is permitted, but blocks `day_close`
+    at month-end.
+18. `invoice.delivery_date` may fall before `invoice.invoice_date`, never after the day
+    the goods left the shop.
 
 ---
 
@@ -561,3 +627,7 @@ Each has a proposed default so brick 1 is not blocked. Your correction overrides
 | Q6 | *(new, raised by the live invoice)* Must every accessory be serialised? | No. Serialised where a serial exists; counted by quantity in `stock_audit_line` otherwise. |
 | Q7 | *(new)* What does "STOCK SHORT BILL" mean on the current paper? | Unknown. Needs your answer before brick 4 reproduces the template. |
 | Q8 | *(new)* Does an unbilled queue entry release its IMEI, or hold it? | Releases at end of business day. The entry stays `pending` and keeps ageing; the unit returns to `in_stock` so it can be sold to the next customer. |
+| Q9 | *(new)* What does **credit** mean as a payment mode — credit card, or customer credit (pay later)? | Credit card; the live invoice has a Card Type column. If it means pay-later, that is a receivable and a new entity. |
+| Q10 | *(new)* Does the rep take payment routinely at capture, or only when the manager is absent? | Both allowed. Any cash he takes sits in `holding` until a manager receives it. |
+| Q11 | *(new)* May the counter bill a delivery at month-end without the customer present? | Yes, inside the last two days only, and the invoice is flagged as customer-absent. |
+| Q12 | *(new)* Does the customer sign anything when the goods leave before the invoice? | Yes — the challan signature on the rep's phone. Without it the goods left on nobody's word. |
