@@ -27,7 +27,8 @@ Nothing is built yet. The design is settled; the build is planned in bricks.
 - [x] 0.2 Event catalogue - draft, awaiting correction
 - [x] 0.3 Metric definitions - draft, awaiting correction
 - [x] 0.4 Permission matrix - draft, awaiting correction
-- [ ] 0.5 Sync contract - next
+- [x] 0.5 Sync contract - draft, awaiting correction
+- [ ] 0.6 Screen inventory - next
 - [ ] 0.3 Metric definitions
 - [ ] 0.4 Permission matrix
 - [ ] 0.5 Sync contract
@@ -41,6 +42,7 @@ Nothing is built yet. The design is settled; the build is planned in bricks.
 - `docs/event-catalogue.md` - brick 0.2, every event, its payload, and who may emit it
 - `docs/metrics.md` - brick 0.3, every number the console shows, defined once
 - `docs/permission-matrix.md` - brick 0.4, every capability and who may use it
+- `docs/sync-contract.md` - brick 0.5, retries, idempotency and the in-flight bill
 - `docs/system-design.pdf` - the design with three flowcharts
 - `docs/system-design-deck.html` - the design as a slide deck
 
