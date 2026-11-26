@@ -135,7 +135,14 @@ One billing counter. Owns its own invoice series, its own GST registration, its 
 - `is_active` — bool
 
 ### gst_registration
-The GSTINs the chain bills under. Eleven outlets, three registrations.
+The GSTINs the chain bills under. Eleven outlets, four registrations:
+
+| Registration | Outlets | Why |
+|---|---|---|
+| Shared | 8 | One GSTIN, one set of books |
+| Exclusive | 1 | Its own GSTIN — its **schemes differ** from the normal outlets |
+| District A | 1 | Its own GSTIN |
+| District B | 1 | Its own GSTIN |
 - `id` — ULID, PK
 - `organisation_id` — FK
 - `gstin` — text(15), unique
@@ -144,9 +151,13 @@ The GSTINs the chain bills under. Eleven outlets, three registrations.
 - `registered_address` — text
 - `is_active` — bool
 
-**This table decides what document a transfer needs.** Outlets sharing a registration are one
-person to GST — a transfer between them is not a supply, and a delivery challan is enough.
-Outlets on different registrations are two persons, and the transfer is a supply.
+**This table decides what a transfer needs, and what a scheme applies to.** Outlets sharing a
+registration are one person to GST — a transfer between them is not a supply, and a delivery
+challan is enough. **That is the normal case: stock moves between outlets of the same GSTIN.**
+
+Between different registrations, the transfer is a supply and needs a tax invoice. That is an
+exception, not a routine move, and it exists in the model so the rule can be stated rather than
+discovered.
 
 ### user
 A person who logs in. Roles are not identities — this is the handover's explicit
@@ -342,7 +353,7 @@ transfer is indistinguishable from a theft.
 - `approved_by`, `approved_at` — the **sending** outlet manager
 - `received_by`, `received_at` — the **receiving** outlet manager
 - `dispatched_at`, `transporter`, `vehicle_no`
-- `document_type` — enum `challan | tax_invoice`; decided by whether the two outlets share a GST registration
+- `document_type` — enum `challan | tax_invoice`; `challan` is the normal case — same registration. `tax_invoice` only when the two outlets hold different registrations, which is an exception.
 - `challan_id` — FK, nullable; set when `document_type = challan`
 - `transfer_invoice_id` — FK, nullable; set when `document_type = tax_invoice`
 - `taxable_paise`, `cgst_paise`, `sgst_paise`, `igst_paise`, `total_paise` — int, nullable; only on an inter-registration transfer
@@ -705,6 +716,8 @@ Three amounts wearing one label.
 - `valid_from`, `valid_to` — DATE
 - `claim_deadline` — DATE, nullable; often later than `valid_to`
 - `scope` — jsonb: category, model, sku, attributes (`43-inch+`, `1.5T`, `260L`)
+- `applies_to_registration_ids` — ULID[]; a scheme is offered per GST registration, which is
+  why the exclusive outlet's schemes differ from the eight normal outlets'
 - `stacking_rule` — text, which other schemes may run alongside
 - `status` — enum `draft | approved | expired | withdrawn`
 - `entered_by`, `approved_by` — FK; approval by `manager` or `owner` only

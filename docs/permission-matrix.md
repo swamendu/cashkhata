@@ -231,7 +231,7 @@ The narrowest role, and deliberately so:
 | P7 | Who may see customer data? | **The owner only.** Not the manager, not the outlet manager, not data entry. |
 | P8 | Are cash expenses paid out of the box recorded? | **Yes** — every rupee that leaves the cash box for a shop expense is entered on the console and reduces the cash expected at close. |
 | P10 | Who authorises a stock transfer between outlets? | **Outlet manager to outlet manager.** The sending manager requests and dispatches; the receiving manager accepts. No manager above is involved, and a unit in between belongs to neither. |
-| P11 | Does a transfer carry a document? | **Depends on the registration.** Between the nine outlets sharing one GSTIN, a virtual transfer challan. To or from the two outlets with their own GSTIN, a **tax invoice** — because that is a supply, not a move. |
+| P11 | Does a transfer carry a document? | **Depends on the registration.** Stock moves between outlets of the **same GSTIN** with a virtual transfer challan — that is the normal case. Between different registrations it is a supply and needs a tax invoice; that is an exception, not a routine move. |
 | P12 | Who is liable when stock goes missing? | **The outlet manager, and the sales rep on duty if one was present.** Recorded on the incident, never left implicit. |
 
 ## Still open
