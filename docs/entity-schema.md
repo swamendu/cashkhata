@@ -246,6 +246,24 @@ A shelf count session.
 
 ## C · Capture to bill
 
+### How the flow runs
+
+The rep never bills. He creates a temporary queue entry; the counter bills it.
+
+1. The rep captures on his phone — customer phone and name, the specific serialised
+   unit, the price quoted, the payment intent. That creates **one queue entry,
+   serialised to that unit** (`sale_request`). Not a bill, not a number.
+2. The entry forwards to the outlet manager's console queue.
+3. The customer walks to the billing counter and gives his phone number.
+4. The manager searches the console by **phone number or name** and the entry comes up.
+   This is why `customer.phone` is indexed — it is the counter's only lookup key.
+5. The customer verifies the details on screen: product, IMEI, price.
+6. The manager bills — cash, card, UPI, credit, finance, down-payment, any mix.
+7. The invoice is issued and handed over; the queue entry closes as `billed`.
+
+The entry is temporary. The invoice is the record.
+
+
 ### customer
 The only table holding personal data.
 - `id` — ULID, PK
@@ -272,6 +290,12 @@ The only table holding personal data.
 - `age_days` — derived; 2–3 amber, 7+ red on the owner's exceptions
 
 Never expires. It ages.
+
+**Open — the reservation, not the entry.** If an entry ages but never expires, the IMEI
+stays `reserved` and that unit cannot be sold to anyone else. An abandoned capture
+would freeze stock indefinitely. The likely rule is that the *entry* keeps ageing while
+the *reservation* releases after a set period (proposed: end of the business day),
+leaving the request `pending` and the unit back in `in_stock`. See Q8.
 
 ### sale_request_line
 - `id` — ULID, PK
@@ -531,8 +555,9 @@ Each has a proposed default so brick 1 is not blocked. Your correction overrides
 |---|---|---|
 | Q1 | Discount limit value | `outlet.discount_limit_paise`, owner-set, one value per outlet, changes logged. No global default shipped. |
 | Q2 | Defective stock: reduce value when it fails, or when the brand credits? | Reduce at failure, to a separate `defective` valuation, and reverse only on the brand's credit note. Stock stops lying to you on day one. |
-| Q3 | May a Samsung rep bill a vivo phone? | Capture is allowed — a shop sells what walks in. The request carries the *selling* brand, so a vivo sale captured by a Samsung rep is flagged for the owner, not blocked. |
+| Q3 | May a Samsung rep's phone **queue** a vivo unit? (The manager bills it either way — the word "bill" in the original question meant capture.) | Queueing is allowed — a shop sells what walks in. The entry carries the *selling* brand, so a vivo unit queued by a Samsung rep is flagged for the owner, not blocked. |
 | Q4 | Is the claim deadline separate from the scheme validity window? | Yes. Separate columns, `valid_to` for the sale and `claim_deadline` for the paperwork. They are different dates and conflating them is how money is lost. |
 | Q5 | May an outlet manager approve a scheme? | No. `manager` or `owner` only, matching the design's authority table. |
 | Q6 | *(new, raised by the live invoice)* Must every accessory be serialised? | No. Serialised where a serial exists; counted by quantity in `stock_audit_line` otherwise. |
 | Q7 | *(new)* What does "STOCK SHORT BILL" mean on the current paper? | Unknown. Needs your answer before brick 4 reproduces the template. |
+| Q8 | *(new)* Does an unbilled queue entry release its IMEI, or hold it? | Releases at end of business day. The entry stays `pending` and keeps ageing; the unit returns to `in_stock` so it can be sold to the next customer. |
