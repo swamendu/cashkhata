@@ -70,7 +70,45 @@ Three emitters, and the split is not cosmetic:
 transaction. A rep's phone emitting `invoice.issued` would be the exact collision the whole
 design exists to prevent.
 
-The phone *does* emit `challan.issued`, and that is the open problem in E1 below.
+The phone does emit `challan.issued` — but only with a connection, so the number still comes
+from the server. See **Connectivity**.
+
+---
+
+## Connectivity — decided
+
+The outlet is online. The console will not open without a connection, so there is no queue,
+no challan and no invoice without one. **There is no offline capture anywhere in the
+system.**
+
+- The rep's phone needs the server to create a queue entry. No network, no entry.
+- The challan number comes from the server at the moment of issue. No network, no challan.
+- A sale attempted with no network does not vanish: it is billed directly at the counter as
+  a walk-in — exactly what happens today when no order exists.
+- The counter cannot open a day, or bill, without a connection.
+
+This is a large simplification. It removes the offline queue, the conflict resolution for two
+reps holding the same IMEI across a partition, the pre-issued number blocks, and most of what
+the sync contract would otherwise have had to carry.
+
+### What it does not remove: a half-finished bill
+
+The network can drop *after* the server has issued an invoice number and *before* the console
+learns it. That is not offline working — it is a transaction in two halves, and it must be
+recoverable:
+
+- every console write carries an `idempotency_key`, so a retry returns the first result
+  instead of billing twice;
+- on reconnect the console shows the in-flight bill and its outcome before the operator can
+  start another;
+- a number issued for a bill that never completed is **never reused**. The invoice exists as
+  a cancelled draft with a reason, so the series stays unbroken.
+
+### Connectivity is per device
+
+Shop WiFi and mobile data fail independently. The counter on WiFi can bill while a rep's
+phone on mobile data cannot capture. That is expected, not an error — and it is the case
+that most often produces an order-less bill.
 
 ---
 
@@ -213,11 +251,17 @@ Some things look like events and must not be, because a stored copy of them goes
 
 ---
 
-## Open questions
+## Decisions
+
+| # | Question | Decision |
+|---|---|---|
+| E1 | The challan number, offline | **Option C — online only.** The challan is issued only with a connection, and its number comes from the server at that moment. No offline capture, no reserved blocks, no per-device series. |
+| E3 | Does the phone keep its events forever? | It does not need to. Always online means events are forwarded as they happen; the phone holds only the retry buffer. |
+| E4 | Is `payment.collected` really a phone event? | Yes, and it stays one — the rep may take money when the manager is absent, with a connection. |
+
+## Still open
 
 | # | Question | Why it matters |
 |---|---|---|
-| E1 | **The challan number, offline.** A rep must hand over a numbered challan while possibly having no network, but numbers live on the server. Options: (a) the phone issues its own challan series per device, (b) the server pre-issues a small block per device per day, (c) the challan is issued only when online. | This is the sharpest remaining contradiction in the design. The invoice is safe because only the server bills; the challan is not. |
-| E2 | How long do events live before archiving? | The audit trail is permanent; the sync queue is not. Two different retentions. |
-| E3 | Does a rep's phone keep its own events forever, or discard them once acknowledged? | Storage on one test phone is not unlimited. |
-| E4 | Is `payment.collected` really a phone event, given the rep may only take money when the manager is absent? | It is, but it is the event most worth being strict about. |
+| E2 | How long do events live before archiving? | The audit trail is permanent; the retry buffer is not. Two different retentions. |
+| E5 | Does brick 9 still exist? | With no offline capture, "offline and sync hardening" becomes **failure recovery and idempotency** — a much smaller brick, but not zero. Confirm before the plan changes. |
