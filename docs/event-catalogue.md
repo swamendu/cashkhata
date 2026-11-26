@@ -202,7 +202,14 @@ phone must then re-pick. This is the one case where the phone's UI must visibly 
 | `stock.written_off` | gone for good | console | `stock_unit_id`, `approved_by`, `reason` |
 | `stock.audit_started` | a shelf count begins | console | `stock_audit_id`, `scope` |
 | `stock.audit_counted` | one line is counted | console | `stock_audit_id`, `stock_unit_id`, `counted_qty` |
-| `stock.audit_approved` | variance accepted | console | `stock_audit_id`, `approved_by`, `variance` |
+| `stock.audit_approved` | variance accepted | console | `stock_audit_id`, `approved_by`, `variance`, `resolution` |
+| `stock.transfer_requested` | one outlet asks for another's unit | console | `stock_transfer_id`, `from_outlet_id`, `to_outlet_id`, `stock_unit_ids` |
+| `stock.transfer_dispatched` | goods leave the sending outlet | console | `stock_transfer_id`, `dispatched_at`, `document_attachment_id` |
+| `stock.transfer_received` | the receiving counter accepts | console | `stock_transfer_id`, `received_by`, `received_unit_ids` |
+| `stock.transfer_disputed` | units arrived short or damaged | console | `stock_transfer_id`, `missing_unit_ids`, `reason` |
+| `stock.missing_reported` | a serial was scanned and is not there | **phone** or console | `stock_unit_id`, `sale_request_id` nullable, `reported_by` |
+| `stock.incident_opened` | a unit cannot be accounted for | server | `stock_incident_id`, `stock_unit_id`, `kind` |
+| `stock.incident_closed` | explained, transferred, recovered or written off | console | `stock_incident_id`, `status`, `written_off_by` |
 
 ### Capture
 

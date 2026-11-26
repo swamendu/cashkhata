@@ -264,7 +264,7 @@ through every state.
 
 ```
 state: in_stock | reserved | sold | defective | with_brand_rtv
-       | out_for_service | written_off
+       | out_for_service | written_off | in_transit | missing
 ```
 
 **Every unit is serialised — answered, Q6.** Where the brand gives no serial (a soundbar,
@@ -285,6 +285,12 @@ shelf.
 - `imported_by`, `imported_at`
 
 Failed rows are kept with their reason. A half-imported delivery is worse than none.
+
+**Two states were added, and the seven settled ones are still there.** `in_transit` — the unit
+is between outlets and belongs to neither until the receiving counter accepts it. `missing` —
+counted absent and not yet resolved, which is not the same as written off. Without `missing`
+the audit can only approve a variance and leave the unit on the books, so the same shortage is
+counted every month and never cleared.
 
 **`sold` means "left the shop", not "invoiced".** A customer in a hurry takes the goods
 and comes back days later for the invoice, so `state = sold` with
@@ -310,6 +316,41 @@ A shelf count session.
 - `started_by`, `started_at`, `closed_at`
 - `status` — enum `open | counted | variance_pending | approved | cancelled`
 
+
+### stock_transfer
+Moving a unit from one outlet to another, with both counters agreeing. Without this table a
+transfer is indistinguishable from a theft.
+- `id` — ULID, PK
+- `transfer_no` — text, from its own series per sending outlet
+- `from_outlet_id`, `to_outlet_id` — FK
+- `status` — enum `requested | approved | in_transit | received | disputed | cancelled`
+- `requested_by`, `requested_at`
+- `approved_by`, `approved_at` — the **sending** outlet manager
+- `received_by`, `received_at` — the **receiving** outlet manager
+- `dispatched_at`, `transporter`, `vehicle_no`
+- `document_attachment_id` — FK; the delivery challan that travels with the goods
+- `disputed_at`, `dispute_reason` — units arrived short or damaged
+- `expected_value_paise` — int, cost of the units being moved
+
+### stock_transfer_line
+- `id` — ULID, PK
+- `stock_transfer_id` — FK
+- `stock_unit_id` — FK, unique while the transfer is open
+- `received` — bool; false is how a dispute is proven unit by unit
+
+### stock_incident
+A unit that cannot be accounted for, and what was decided about it.
+- `id` — ULID, PK
+- `outlet_id`, `stock_unit_id` — FK
+- `kind` — enum `missing | theft | damage | unknown`
+- `found_at_outlet_id` — FK, nullable; set when the unit turns up elsewhere
+- `reported_by`, `reported_at` — the rep who scanned, or the auditor
+- `status` — enum `open | explained | transferred | recovered | written_off`
+- `explanation` — text; required to close as anything but written_off
+- `police_complaint_no`, `insurance_claim_no` — text, nullable
+- `value_paise` — int, cost
+- `written_off_by`, `written_off_at` — FK, timestamptz; **owner only**
+
 ### stock_audit_line
 - `id` — ULID, PK
 - `stock_audit_id` — FK
@@ -317,7 +358,13 @@ A shelf count session.
 - `system_qty`, `counted_qty` — int
 - `variance` — int, generated
 - `variance_reason` — text, required when `variance ≠ 0`
-- `approved_by`, `approved_at` — FK user; `outlet_manager` may submit, not approve
+- `resolution` — enum `found_elsewhere | delivered_unbilled | in_service | in_transit | missing | explained`; how the difference was accounted for
+- `incident_id` — FK, nullable; set when the resolution is `missing`
+- `approved_by`, `approved_at` — FK user; the **stock auditor**, never the outlet manager
+
+An approved variance must move the unit. `found_elsewhere` opens a transfer, `missing` opens an
+incident, `delivered_unbilled` sends it to the counter. A variance that changes nothing is a
+shortage that repeats every month.
 
 ---
 

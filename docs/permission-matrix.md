@@ -130,6 +130,11 @@ when, and why. Without that record the cancellation is refused.
 | `stock.import` | Y | Y | — | — | — | — | — |
 | `stock.mark_defective` | Y | Y | Y | Y·D | Y | — | — |
 | `stock.rtv_send` | Y | Y | Y | — | — | — | — |
+| `stock.transfer.request` | Y | Y | Y | — | — | — | — |
+| `stock.transfer.dispatch` | Y | Y | Y | — | — | — | — |
+| `stock.transfer.receive` | Y | Y | Y | — | — | — | — |
+| `stock.missing_report` | Y | Y | Y | — | Y | — | Y (own brand) |
+| `stock.incident.close` | Y | — | — | — | — | — | — |
 | `stock.write_off` | Y | R | — | — | — | — | — |
 | `stock.audit_start` | Y | Y | Y | — | Y | — | — |
 | `stock.audit_count` | Y | Y | Y | — | Y | — | — |
