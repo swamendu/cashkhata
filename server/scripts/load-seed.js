@@ -106,6 +106,18 @@ store.transaction(() => {
     VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
     [d.outlet, d.business_date, d.invoice_count, d.gross, d.cash_collected, d.cash_expenses,
      d.cash_deposited, d.cash_expected, d.cash_counted, d.variance, "closed"]);
+
+  // number series continue where the day's paper left off
+  const nextByOutlet = {};
+  for (const inv of seed.invoices) {
+    const [outlet, rest] = [inv.invoice_no.split("/")[0], inv.invoice_no];
+    const n = Number(rest.slice(-5));
+    nextByOutlet[outlet] = Math.max(nextByOutlet[outlet] || 0, n + 1);
+  }
+  for (const [outlet, next] of Object.entries(nextByOutlet)) {
+    store.run(`INSERT INTO number_series (outlet_id,doc_type,fiscal_year,prefix,next_value,padding)
+      VALUES (?,?,?,?,?,?)`, [outlet, "invoice", "2627", `${outlet}/SA2627/`, next, 5]);
+  }
 });
 
 const n = (t) => store.get(`SELECT COUNT(*) AS c FROM ${t}`).c;

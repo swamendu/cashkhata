@@ -1,6 +1,7 @@
 // The HTTP surface. Read paths for brick 2; billing arrives in brick 4.
 import { login, sessionUser, bearer, homeFor } from "./auth.js";
 import { rupees } from "./money.js";
+import { billSaleRequest, BillingError } from "./billing.js";
 
 const requireUser = (store, req) => {
   const u = sessionUser(store, bearer(req));
@@ -144,6 +145,19 @@ export async function handle(store, req, res, url) {
         customer: r.customer_name, phone: r.customer_phone, product: r.product,
         price_quoted: rupees(r.price_quoted_paise), status: r.status,
       })));
+    }
+
+    if (url.pathname === "/api/invoices" && req.method === "POST") {
+      const u = requireRole(store, req, ["outlet_manager", "duty_manager", "manager", "owner"]);
+      const payload = await body();
+      const out = billSaleRequest(store, {
+        saleRequestId: payload.sale_request_id,
+        payments: payload.payments || [],
+        billedBy: u.id,
+        requestId: req.headers["idempotency-key"] || payload.request_id,
+        discountBp: payload.discount_bp || 0,
+      });
+      return send(out.replay ? 200 : 201, out);
     }
 
     if (url.pathname === "/api/logout" && req.method === "POST") {
