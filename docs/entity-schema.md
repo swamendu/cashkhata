@@ -664,6 +664,27 @@ The money you have to chase.
 The console must be able to show five different numbers, because they differ:
 **applied · claimed · credited · claimed-but-not-received · not-claimed-past-deadline.**
 
+### gift — placeholder, to be designed
+
+A gift is a physical item that leaves the shelf with a purchase: a cover, a speaker, a
+kit. It is not a discount and it is not a payment. The owner will set the rules; these are
+the questions the model must answer when he does.
+
+- **Stock.** A gift is a real unit, so it is serialised like everything else. Does it leave
+  stock through an invoice line at ₹0, through its own `gifted` state, or through a stock
+  adjustment?
+- **Funding.** Is the gift brand-funded — a receivable, like a company share — dealer-funded
+  as margin forgone, or neither?
+- **Tax.** A free item supplied with a sale is still a supply, and its value may have to be
+  folded into the taxable value of the main goods rather than shown at ₹0. That needs the
+  CA's word, not mine.
+- **Document.** Does the gift appear on the customer's invoice at all — as a line, as a
+  remark, or not at all?
+- **Approval.** Who may authorise a gift, and is there a per-bill limit like the discount?
+
+`scheme.type` already carries `gift`, so the scheme side is ready. What is missing is the
+stock and tax treatment.
+
 ---
 
 ## F · Platform
@@ -806,6 +827,8 @@ Answered in conversation and now part of the design.
 
 ## Still open
 
-| # | Question | Why it matters |
-|---|---|---|
-| Q7 | What does **"STOCK SHORT BILL"** mean on your current paper? | Brick 4 cannot reproduce the template without it. |
+Nothing. Every question asked so far is answered.
+
+Q7 was withdrawn: "STOCK SHORT BILL" turned out to be unrelated to the invoice model.
+
+Deferred by the owner to its own conversation: **gifts** — see the gift section above.
