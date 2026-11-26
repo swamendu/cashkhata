@@ -348,14 +348,23 @@ The rep's document. Own series. **Never consumes an invoice number.**
 - `pdf_attachment_id` — FK
 - `voided_at`, `void_reason`
 
+**No GST columns.** The challan carries the product, the IMEI, the quantity, the value,
+the customer and the signature — and no tax breakup, because it is not a tax invoice.
+It is the document that lets the goods leave the shop and the customer's proof until
+the invoice is handed over. Its number is what the counter searches for when the
+customer eventually returns.
+
 ### invoice
 The counter's document. The only issuer of numbers.
 - `id` — ULID, PK
 - `number` — text, from the invoice series, unique, immutable
 - `outlet_id`, `customer_id`, `billed_by_user_id` — FK
 - `sale_request_id` — FK, nullable; a walk-in bill has none
-- `invoice_date` — DATE
+- `invoice_date` — DATE, the date it was raised; never the date it was handed over
 - `delivery_date` — DATE, nullable; warranty runs from here, not from invoice date
+- `issued_at` — timestamptz; when the invoice came into legal existence
+- `handed_over_at` — timestamptz, **nullable**; when the customer actually took the
+  paper. May be months or years later, and may never happen at all.
 - `place_of_supply_state_code` — text(2)
 - `taxable_paise`, `cgst_paise`, `sgst_paise`, `igst_paise`, `round_off_paise`,
   `total_paise` — int
@@ -363,6 +372,30 @@ The counter's document. The only issuer of numbers.
 - `cancel_reason`, `cancelled_at`, `cancelled_by`
 - `irn`, `qr_payload` — text, nullable; e-invoice, if turnover crosses the threshold
 - `is_duty_billed` — bool, plus `duty_grant_id`
+- `customer_absent_at_billing` — bool; raised from the queue entry without the customer
+  standing at the counter
+
+**Snapshots, not joins.** The printed values are copied onto the invoice and never read
+live again, because a reprint two years later must show what was printed on the day:
+- `customer_name`, `customer_address`, `customer_gstin` — text, copied at issue
+- `outlet_snapshot` — jsonb: name, address, GSTIN, PAN, bank details as they stood
+
+If the customer's address is corrected next month, last year's invoice still prints the
+old one. That is not a bug; it is the document.
+
+### invoice_print
+An invoice is issued once and printed many times. The customer may collect the paper
+two years later, so every print is recorded and every reprint is identical.
+- `id` — ULID, PK
+- `invoice_id` — FK
+- `printed_at`, `printed_by_user_id`
+- `copy_type` — enum `original | duplicate | triplicate`
+- `reason` — text; required for anything but the first print
+- `pdf_sha256` — text; proof that the reprint matched the original byte for byte
+
+`handed_over_at` is set on the first print the customer actually takes. Until then the
+invoice exists, the tax is reported, and the shop still owes the customer a piece of
+paper.
 
 ### invoice_line
 - `id` — ULID, PK
@@ -546,6 +579,9 @@ Not a table. A query over the others, because a stale flag is worse than no flag
 - cash in `holding` for more than one business day
 - month-end: `challans_unbilled > 0` after the 25th countdown
 - month-end: `delivered_unbilled_count > 0` inside the last two days of the month
+- delivered units unbilled past 2 days — the owner's list to press the outlet manager
+  with, every day, not only at month-end
+- invoices issued but never handed over, ageing — the customer is owed the paper
 - claims past `deadline_date` and not submitted
 - `cash_handover` variances above zero
 - stock units `reserved` with no open `sale_request`
@@ -582,6 +618,12 @@ The database must refuse these, not the form:
     at month-end.
 18. `invoice.delivery_date` may fall before `invoice.invoice_date`, never after the day
     the goods left the shop.
+19. An invoice is **immutable** once `issued_at` is set. Corrections are a credit note
+    or a cancellation, never an edit.
+20. A reprint reproduces the original number, dates, amounts and snapshots exactly. No
+    field on a printed invoice is read from live master data.
+21. An invoice is never held back waiting for the customer. Payment taken at capture is
+    enough to raise it.
 
 ---
 
@@ -629,5 +671,7 @@ Each has a proposed default so brick 1 is not blocked. Your correction overrides
 | Q8 | *(new)* Does an unbilled queue entry release its IMEI, or hold it? | Releases at end of business day. The entry stays `pending` and keeps ageing; the unit returns to `in_stock` so it can be sold to the next customer. |
 | Q9 | *(new)* What does **credit** mean as a payment mode — credit card, or customer credit (pay later)? | Credit card; the live invoice has a Card Type column. If it means pay-later, that is a receivable and a new entity. |
 | Q10 | *(new)* Does the rep take payment routinely at capture, or only when the manager is absent? | Both allowed. Any cash he takes sits in `holding` until a manager receives it. |
-| Q11 | *(new)* May the counter bill a delivery at month-end without the customer present? | Yes, inside the last two days only, and the invoice is flagged as customer-absent. |
+| Q11 | *(new)* May the counter bill a delivery at month-end without the customer present? | **Corrected:** the invoice is raised without waiting for the customer, every day, not only at month-end. Only the printed copy waits for him. |
 | Q12 | *(new)* Does the customer sign anything when the goods leave before the invoice? | Yes — the challan signature on the rep's phone. Without it the goods left on nobody's word. |
+| Q13 | *(new)* When a customer collects an invoice two years later, is it printed Original or Duplicate? | `Original` if no copy was ever handed over; `Duplicate` otherwise. Either way the number, date and amounts are unchanged. |
+| Q14 | *(new)* The invoice template has a customer signature box. Who signs when the invoice is raised with the customer absent? | Left blank and signed on collection, with `customer_absent_at_billing` printed on the face of the invoice. Needs your decision before brick 4. |
