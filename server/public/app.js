@@ -1,5 +1,5 @@
 // cashkhata console. Vanilla, no build step: what you edit is what runs.
-const BUILD = "0.3.0 · 2026-11-26T15:10Z";
+const BUILD = "0.4.0 · 2026-11-26T16:05Z";
 const app = document.getElementById("app");
 const token = () => localStorage.getItem("ck_token");
 
@@ -114,22 +114,153 @@ function renderBill(me) {
   });
 }
 
+/** Rupees in words, Indian numbering: lakh and crore, not million. */
+function amountInWords(paise) {
+  const n = Math.round(paise / 100);
+  const ones = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten",
+    "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
+  const tens = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
+  const two = (x) => x < 20 ? ones[x] : tens[Math.floor(x / 10)] + (x % 10 ? " " + ones[x % 10] : "");
+  const three = (x) => x >= 100
+    ? ones[Math.floor(x / 100)] + " Hundred" + (x % 100 ? " " + two(x % 100) : "")
+    : two(x);
+  if (n === 0) return "Zero Rupees Only";
+  const parts = [];
+  const crore = Math.floor(n / 10000000);
+  const lakh = Math.floor((n % 10000000) / 100000);
+  const thousand = Math.floor((n % 100000) / 1000);
+  const rest = n % 1000;
+  if (crore) parts.push(three(crore) + " Crore");
+  if (lakh) parts.push(three(lakh) + " Lakh");
+  if (thousand) parts.push(three(thousand) + " Thousand");
+  if (rest) parts.push(three(rest));
+  return parts.join(" ") + " Rupees Only";
+}
+
 async function renderInvoice(me) {
   const inv = await api("/api/invoices/" + encodeURIComponent(state.invoice));
+  const seller = inv.seller || { name: "cashkhata", counter: "", address: "", gstin: "", state_code: "" };
+  const buyer = inv.buyer || { name: "", phone: "" };
+  const words = amountInWords(Math.round(Number(inv.totals.total) * 100));
+
   shell("Invoice", me, `
-    <h1>Invoice issued</h1>
-    <p class="sub">Original for recipient.</p>
-    <div class="card">
-      <div class="row"><span>Number</span><span class="amt">${esc(inv.invoice_no)}</span></div>
-      <div class="row"><span>Date</span><span>${esc(inv.date)}</span></div>
-      ${inv.lines.map((l) => `<div class="row"><span>${esc(l.description)}<br><span class="sub" style="margin:0">${esc(l.serial)}</span></span><span class="amt">${money(l.amount)}</span></div>`).join("")}
-      <div class="row"><span>Taxable</span><span>${money(inv.totals.taxable)}</span></div>
-      <div class="row"><span>CGST</span><span>${money(inv.totals.cgst)}</span></div>
-      <div class="row"><span>SGST</span><span>${money(inv.totals.sgst)}</span></div>
-      <div class="row"><span><b>Total</b></span><span class="amt">${money(inv.totals.total)}</span></div>
+    <div class="no-print">
+      <h1>Invoice issued</h1>
+      <p class="sub">${esc(inv.invoice_no)} · tap Print for the customer's copy.</p>
+      <button class="primary" id="print">Print / Save as PDF</button>
+      <button class="ghost" id="again">Back to the queue</button>
     </div>
-    <button class="primary" onclick="window.print()">Print</button>
-    <button class="ghost" id="again">Back to the queue</button>`);
+
+    <div class="sheet" id="sheet">
+      <div class="inv-top">
+        <div>
+          <div class="inv-brand">${esc(seller.name)}</div>
+          <div class="inv-small">${esc(seller.counter)}</div>
+          <div class="inv-small">${esc(seller.address)}</div>
+          <div class="inv-small">GSTIN: ${esc(seller.gstin)}</div>
+        </div>
+        <div class="inv-right">
+          <div class="inv-title">TAX INVOICE</div>
+          <div class="inv-small">Original for Recipient</div>
+        </div>
+      </div>
+
+      <table class="inv-meta">
+        <tr>
+          <td><span class="lbl">Invoice No.</span> <b>${esc(inv.invoice_no)}</b></td>
+          <td><span class="lbl">Invoice Date</span> ${esc(inv.date)}</td>
+        </tr>
+        <tr>
+          <td><span class="lbl">Place of Supply</span> Odisha (${esc(inv.place_of_supply)})</td>
+          <td><span class="lbl">State Code</span> ${esc(seller.state_code)}</td>
+        </tr>
+      </table>
+
+      <table class="inv-parties">
+        <tr>
+          <th>Billed to</th>
+          <th>Shipped to</th>
+        </tr>
+        <tr>
+          <td>
+            <b>${esc(buyer.name)}</b><br>
+            ${esc(buyer.phone)}<br>
+            Odisha<br>
+            GSTIN: Un-Registered
+          </td>
+          <td>
+            <b>${esc(buyer.name)}</b><br>
+            ${esc(buyer.phone)}<br>
+            Odisha<br>
+            GSTIN: Un-Registered
+          </td>
+        </tr>
+      </table>
+
+      <table class="inv-lines">
+        <thead>
+          <tr>
+            <th class="c-sl">#</th>
+            <th class="c-desc">Description</th>
+            <th class="c-hsn">HSN</th>
+            <th class="c-num">Qty</th>
+            <th class="c-num">Rate</th>
+            <th class="c-num">Taxable</th>
+            <th class="c-num">GST</th>
+            <th class="c-num">CGST</th>
+            <th class="c-num">SGST</th>
+            <th class="c-num">Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${inv.lines.map((l) => `
+            <tr>
+              <td class="c-sl">${esc(l.sl)}</td>
+              <td class="c-desc">${esc(l.description)}${l.serial ? `<div class="inv-small">Sr. ${esc(l.serial)}</div>` : ""}</td>
+              <td class="c-hsn">${esc(l.hsn)}</td>
+              <td class="c-num">${esc(l.qty)}</td>
+              <td class="c-num">${esc(l.rate)}</td>
+              <td class="c-num">${esc(l.taxable)}</td>
+              <td class="c-num">${esc(l.gst_pct)}%</td>
+              <td class="c-num">${esc(l.cgst)}</td>
+              <td class="c-num">${esc(l.sgst)}</td>
+              <td class="c-num">${esc(l.amount)}</td>
+            </tr>`).join("")}
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colspan="5" class="c-total">Total</td>
+            <td class="c-num">${esc(inv.totals.taxable)}</td>
+            <td></td>
+            <td class="c-num">${esc(inv.totals.cgst)}</td>
+            <td class="c-num">${esc(inv.totals.sgst)}</td>
+            <td class="c-num"><b>${esc(inv.totals.total)}</b></td>
+          </tr>
+        </tfoot>
+      </table>
+
+      <div class="inv-words"><span class="lbl">Total in words:</span> ${esc(words)}</div>
+
+      <table class="inv-foot">
+        <tr>
+          <td>
+            <div class="lbl">Bank Details</div>
+            <div class="inv-small">Account: cashkhata Retail LLP · PNB · A/c 0244209300000200 · IFSC PUNB0024420</div>
+            <div class="inv-small" style="margin-top:8px">E &amp; O.E.</div>
+          </td>
+          <td class="inv-sign">
+            <div class="inv-small">For ${esc(seller.name)}</div>
+            <div class="sign-line"></div>
+            <div class="inv-small">Authorised Signatory</div>
+          </td>
+        </tr>
+      </table>
+      <div class="inv-small" style="text-align:center;margin-top:10px">
+        Computer generated invoice · cashkhata
+      </div>
+    </div>`);
+
+  document.getElementById("print").onclick = () => window.print();
   document.getElementById("again").onclick = () => { state.view = "queue"; state.invoice = null; render(); };
 }
 

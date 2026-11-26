@@ -109,16 +109,31 @@ export async function handle(store, req, res, url) {
       const inv = await store.get("SELECT * FROM invoices WHERE invoice_no = ?", [no]);
       if (!inv) return send(404, { error: "no such invoice" });
       const lines = await store.all("SELECT * FROM invoice_lines WHERE invoice_no = ? ORDER BY sl_no", [no]);
+      const outlet = await store.get(`
+        SELECT o.id, o.name, o.district, o.pincode, r.legal_name, r.gstin, r.state_code
+        FROM outlets o JOIN gst_registrations r ON r.id = o.gst_registration_id
+        WHERE o.id = ?`, [inv.outlet_id]);
+      const customer = inv.customer_id
+        ? await store.get("SELECT name, phone, state_code FROM customers WHERE id = ?", [inv.customer_id])
+        : null;
       return send(200, {
         invoice_no: inv.invoice_no, outlet: inv.outlet_id, date: inv.invoice_date, status: inv.status,
+        place_of_supply: inv.place_of_supply_state_code,
+        seller: outlet ? {
+          name: outlet.legal_name || outlet.name, counter: outlet.name,
+          address: [outlet.district, outlet.pincode].filter(Boolean).join(" - "),
+          gstin: outlet.gstin, state_code: String(outlet.state_code),
+        } : null,
+        buyer: customer ? { name: customer.name, phone: customer.phone } : null,
         totals: {
           taxable: rupees(inv.taxable_paise), cgst: rupees(inv.cgst_paise),
           sgst: rupees(inv.sgst_paise), round_off: rupees(inv.round_off_paise),
           total: rupees(inv.total_paise),
         },
         lines: lines.map((l) => ({
-          sl: l.sl_no, sku: l.sku_id, description: l.description, qty: l.qty,
+          sl: l.sl_no, sku: l.sku_id, description: l.description, hsn: l.hsn, qty: l.qty,
           rate: rupees(l.rate_incl_tax_paise), taxable: rupees(l.taxable_paise),
+          gst_pct: (l.gst_bp / 100).toFixed(0),
           cgst: rupees(l.cgst_paise), sgst: rupees(l.sgst_paise), amount: rupees(l.amount_paise),
           serial: l.serial,
         })),

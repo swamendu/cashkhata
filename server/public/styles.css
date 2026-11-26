@@ -25,3 +25,40 @@ button.ghost{width:100%;padding:11px;margin-top:8px;background:#fff;border:1px s
 footer{padding:20px 16px 28px;text-align:center;color:var(--mute);font-size:11px}
 .err{background:#fdf0ed;border:1px solid #f3cfc6;color:var(--warn);padding:10px;border-radius:8px;font-size:13px;margin-top:12px}
 .soon{background:#fff;border:1px dashed var(--line);border-radius:10px;padding:18px;color:var(--mute);font-size:13px}
+
+/* ---- the printed invoice: a document, not a screen ---- */
+.sheet{background:#fff;border:1px solid var(--line);border-radius:10px;padding:18px;font-size:12px}
+.inv-top{display:flex;justify-content:space-between;gap:12px;border-bottom:2px solid var(--ink);padding-bottom:10px}
+.inv-brand{font-size:17px;font-weight:700;letter-spacing:.02em}
+.inv-title{font-size:13px;font-weight:700;text-align:right;letter-spacing:.08em}
+.inv-right{text-align:right}
+.inv-small{font-size:10.5px;color:var(--mute);line-height:1.4}
+.inv-meta,.inv-parties,.inv-lines,.inv-foot{width:100%;border-collapse:collapse;margin-top:10px}
+.inv-meta td{padding:3px 0;font-size:11px;width:50%}
+.inv-parties th{background:#eef2f6;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.05em;padding:5px 6px;border:1px solid var(--line)}
+.inv-parties td{border:1px solid var(--line);padding:6px;font-size:11px;vertical-align:top;width:50%}
+.inv-lines{table-layout:fixed}
+.inv-lines th{background:#eef2f6;font-size:9.5px;text-transform:uppercase;letter-spacing:.03em;padding:5px 4px;border:1px solid var(--line);text-align:left}
+.inv-lines td{border:1px solid var(--line);padding:5px 4px;font-size:11px;vertical-align:top}
+.inv-lines tfoot td{border:1px solid var(--line);padding:6px 4px;font-weight:700;background:#fafbfc}
+.c-num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.c-sl{width:4%}.c-hsn{width:10%}.c-desc{width:28%}
+.c-total{text-align:right;text-transform:uppercase;font-size:10px;letter-spacing:.05em}
+.lbl{color:var(--mute);font-size:10px;text-transform:uppercase;letter-spacing:.04em}
+.inv-words{margin-top:10px;font-size:11px;border:1px solid var(--line);padding:8px;background:#fafbfc}
+.inv-sign{text-align:right;width:40%;vertical-align:bottom}
+.sign-line{border-bottom:1px solid var(--ink);height:34px;margin:6px 0 4px}
+
+@media print {
+  @page { size: A4; margin: 0; }
+  .sheet, .inv-meta, .inv-parties, .inv-lines, .inv-foot { width: 100%; table-layout: fixed; }
+  .inv-lines th, .inv-lines td { font-size: 9px; padding: 4px 3px; }
+  .inv-lines .c-num { white-space: normal; }
+  .inv-top { flex-wrap: wrap; }
+  body { background: #fff; }
+  header, footer, .no-print, button { display: none !important; }
+  main { max-width: none; padding: 0; margin: 0; }
+  .sheet { border: 0; border-radius: 0; box-shadow: none; padding: 12mm 12mm 8mm; }
+  .inv-lines tr { break-inside: avoid; }
+  .inv-lines thead { display: table-header-group; }
+}
