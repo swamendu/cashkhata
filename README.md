@@ -23,8 +23,8 @@ inheriting it.
 
 Nothing is built yet. The design is settled; the build is planned in bricks.
 
-- [ ] 0.1 Entity schema - next
-- [ ] 0.2 Event catalogue
+- [x] 0.1 Entity schema - draft, awaiting correction
+- [ ] 0.2 Event catalogue - next
 - [ ] 0.3 Metric definitions
 - [ ] 0.4 Permission matrix
 - [ ] 0.5 Sync contract
@@ -34,6 +34,7 @@ Nothing is built yet. The design is settled; the build is planned in bricks.
 
 - `docs/handover.md` - the brief a fresh session can start from
 - `docs/system-design.md` - every decision taken, and what remains open
+- `docs/entity-schema.md` - brick 0.1, the entities and the invariants they must hold
 - `docs/system-design.pdf` - the design with three flowcharts
 - `docs/system-design-deck.html` - the design as a slide deck
 
