@@ -129,10 +129,24 @@ One billing counter. Owns its own invoice series, its own GST registration, its 
 - `name` — text
 - `address`, `pincode` — text
 - `state_code` — text(2), e.g. `21`; drives CGST/SGST vs IGST
-- `gstin` — text(15), nullable
+- `gst_registration_id` — FK; which GSTIN this counter bills under
 - `bank_account_name`, `bank_account_no`, `bank_ifsc` — text, printed on the invoice
 - `invoice_prefix` — text, e.g. `S11/SA`; the series the server issues from
 - `is_active` — bool
+
+### gst_registration
+The GSTINs the chain bills under. Eleven outlets, three registrations.
+- `id` — ULID, PK
+- `organisation_id` — FK
+- `gstin` — text(15), unique
+- `legal_name` — text, as on the certificate
+- `state_code` — text(2)
+- `registered_address` — text
+- `is_active` — bool
+
+**This table decides what document a transfer needs.** Outlets sharing a registration are one
+person to GST — a transfer between them is not a supply, and a delivery challan is enough.
+Outlets on different registrations are two persons, and the transfer is a supply.
 
 ### user
 A person who logs in. Roles are not identities — this is the handover's explicit
@@ -202,7 +216,7 @@ device wrote an event.
 The single source of invoice, challan and order numbers. Server-only.
 - `id` — ULID, PK
 - `outlet_id` — FK
-- `doc_type` — enum `invoice | challan | order`
+- `doc_type` — enum `invoice | challan | order | transfer_invoice`
 - `prefix` — text, e.g. `S11/SA2627/`
 - `next_value` — int, starts at 1
 - `padding` — int, 5
@@ -328,7 +342,10 @@ transfer is indistinguishable from a theft.
 - `approved_by`, `approved_at` — the **sending** outlet manager
 - `received_by`, `received_at` — the **receiving** outlet manager
 - `dispatched_at`, `transporter`, `vehicle_no`
-- `challan_id` — FK; the transfer challan, virtual by default and printable on demand
+- `document_type` — enum `challan | tax_invoice`; decided by whether the two outlets share a GST registration
+- `challan_id` — FK, nullable; set when `document_type = challan`
+- `transfer_invoice_id` — FK, nullable; set when `document_type = tax_invoice`
+- `taxable_paise`, `cgst_paise`, `sgst_paise`, `igst_paise`, `total_paise` — int, nullable; only on an inter-registration transfer
 - `disputed_at`, `dispute_reason` — units arrived short or damaged
 - `expected_value_paise` — int, cost of the units being moved
 
@@ -350,6 +367,12 @@ A unit that cannot be accounted for, and what was decided about it.
 - `police_complaint_no`, `insurance_claim_no` — text, nullable
 - `value_paise` — int, cost
 - `written_off_by`, `written_off_at` — FK, timestamptz; **owner only**
+- `liable_outlet_manager_id`, `liable_rep_id` — FK, nullable; who was accountable when it went missing
+- `liability_note` — text; what the accountability actually is
+
+**Liability is recorded, not implied.** A loss has a person attached to it — the outlet manager,
+and the rep on duty if one was present. It is not a finding against them; it is a fact that
+stops a shortage from becoming nobody's problem.
 
 ### stock_audit_line
 - `id` — ULID, PK
