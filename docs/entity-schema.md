@@ -46,6 +46,34 @@ Fixed order, and it is a test in brick 1:
 The sample invoice satisfies 7 but fails a clean derivation of 2, which is exactly
 why this order has to be written down.
 
+### Discount
+
+The owner sets a discount **percentage per brand**, on his manager's advice. Not a rupee
+figure, and not one number for the whole outlet.
+
+The percentage applies to the **basic price**, and the customer's total is:
+
+```
+taxable        = price_incl / (1 + gst)
+discounted     = taxable × (1 − d)
+total          = discounted × (1 + gst)
+discount_given = price_incl − total
+```
+
+Worked example — ₹25,000 inclusive, 18% GST, a 3% discount off the taxable value:
+
+| Step | Amount |
+|---|---|
+| Price including tax | ₹25,000.00 |
+| Basic (taxable) | ₹21,186.44 |
+| Less 3% | ₹20,550.85 |
+| Add 18% back | **₹24,250.00** |
+
+**The owner's written formula was `25000 ÷ 1.18 ÷ 1.03 × 1.18`, which computes to
+₹24,271.84.** It reduces to `25000 ÷ 1.03` — the 1.18 cancels — so GST takes no part in
+it, and the discount is effectively 2.91%, not 3%. It charges the customer ₹21.84 more
+than the table above. Both are defensible; only one is what the shop means. See Q15.
+
 ---
 
 ## Entity map
@@ -100,7 +128,7 @@ correction to PenKhata.
 - `id` — ULID, PK
 - `name`, `phone` — text; `phone` unique, used as the login handle
 - `email` — text, nullable
-- `role` — enum `owner | manager | outlet_manager | duty_manager | stock_auditor | brand_rep`
+- `role` — enum `owner | manager | outlet_manager | duty_manager | stock_auditor | data_entry | brand_rep`
 - `brand_id` — FK, required when `role = brand_rep`, else null
 - `status` — enum `active | suspended | revoked`
 - `created_by` — FK user
@@ -122,6 +150,20 @@ so the shape is fixed.
   `claim.file`, `audit.approve`, `user.create`, `limit.set`, `month.close`
 - `allowed` — bool
 - PK `(role, capability)`
+
+### discount_limit
+The owner's discount authority, per brand. One row per outlet per brand.
+- `id` — ULID, PK
+- `outlet_id`, `brand_id` — FK; unique together, with `effective_from`
+- `limit_bp` — int, basis points; `300` = 3%
+- `set_by` — FK user; must be `owner`
+- `advised_by` — FK user, nullable; the manager who recommended it
+- `effective_from` — DATE
+- `changed_reason` — text
+
+A percentage, never a rupee amount, so the same rule survives a price change. Every
+change is a new row, never an edit — the old limit stays on record for any bill it
+authorised.
 
 ### duty_grant
 A time-boxed elevation, granted at end of shift.
@@ -199,7 +241,8 @@ through every state.
 - `id` — ULID, PK
 - `sku_id`, `outlet_id` — FK
 - `imei1`, `imei2` — text(15), unique when present
-- `serial_no` — text, unique when present
+- `serial_no` — text, unique when present; **required** — see Q6
+- `serial_source` — enum `brand | manual | imported`; where the serial came from
 - `state` — enum (below)
 - `cost_paise` — int, landed cost
 - `received_at`, `sold_at`, `written_off_at` — timestamptz
@@ -212,9 +255,24 @@ state: in_stock | reserved | sold | defective | with_brand_rtv
        | out_for_service | written_off
 ```
 
-Non-serialised accessories (a soundbar box, 45 pieces) still get one `stock_unit` each
-when they carry a serial; otherwise they are counted as `sku` quantity in
-`stock_audit_line`. **Open:** whether every accessory must be serialised — see Q6.
+**Every unit is serialised — answered, Q6.** Where the brand gives no serial (a soundbar,
+a cable, 45 pieces in a carton), the shop assigns a **virtual serial**: typed into the
+console's stock settings, or bulk-loaded from an XLSX column. That serial is then what
+the counter searches by at billing and what the audit counts. Nothing on the shelf is
+anonymous.
+
+### stock_import
+A bulk load of serials from a spreadsheet — the fastest way to get a delivery onto the
+shelf.
+- `id` — ULID, PK
+- `outlet_id`, `brand_id` — FK
+- `file_attachment_id` — FK
+- `rows_total`, `rows_imported`, `rows_failed` — int
+- `column_map` — jsonb; which column is serial, model, cost
+- `status` — enum `uploaded | validated | committed | failed`
+- `imported_by`, `imported_at`
+
+Failed rows are kept with their reason. A half-imported delivery is worse than none.
 
 **`sold` means "left the shop", not "invoiced".** A customer in a hurry takes the goods
 and comes back days later for the invoice, so `state = sold` with
@@ -302,9 +360,40 @@ The only table holding personal data.
 - `name`, `phone` — text; `phone` indexed
 - `address`, `pincode`, `state_code` — text
 - `gstin`, `pan` — text, nullable; `Un-Registered` is the absence of a value, not a value
+- `credit_allowed` — bool; owner's decision per customer
+- `credit_limit_paise` — int, nullable; set by the owner, never by the outlet manager
+- `credit_terms_days` — int, nullable; how long he has to pay
 - `created_at`
 - **Personal data.** Never in a filename, never in an export that leaves the shop
   without the owner's say-so.
+
+### credit_entry
+Credit is real money owed, not a payment mode. A known customer with an owner-set limit
+takes the goods now and pays later.
+- `id` — ULID, PK
+- `customer_id`, `invoice_id` — FK
+- `principal_paise` — int, the credit part of the bill
+- `due_date` — DATE, from `credit_terms_days` at the time of sale
+- `outstanding_paise` — int, generated
+- `status` — enum `open | part_paid | settled | overdue | written_off`
+- `written_off_by`, `written_off_reason`
+
+### credit_payment
+- `id` — ULID, PK
+- `credit_entry_id` — FK
+- `amount_paise` — int
+- `mode` — enum `cash | card | upi | cheque | adjustment`
+- `utr` — text, nullable
+- `received_by_user_id`, `received_at`
+
+### credit_limit_change
+Who raised whose limit, when, and why. The owner only.
+- `id` — ULID, PK
+- `customer_id` — FK
+- `old_limit_paise`, `new_limit_paise` — int
+- `changed_by` — FK user; must be `owner`
+- `reason` — text, required
+- `changed_at` — timestamptz
 
 ### sale_request
 **The rep's capture.** One row per attempt to sell, from a brand rep's phone.
@@ -344,15 +433,19 @@ The rep's document. Own series. **Never consumes an invoice number.**
 - `outlet_id`, `sale_request_id`, `issued_by` — FK
 - `challan_date` — DATE, when the rep issued it
 - `delivery_date` — DATE, when the customer received the goods
-- `customer_signature_attachment_id` — FK
+- `delivery_channel` — enum `whatsapp | sms | print | none`; how it reached the customer
+- `sent_at`, `sent_to` — timestamptz, text
 - `pdf_attachment_id` — FK
 - `voided_at`, `void_reason`
 
-**No GST columns.** The challan carries the product, the IMEI, the quantity, the value,
-the customer and the signature — and no tax breakup, because it is not a tax invoice.
+**No GST columns, and no signature.** The challan carries the product, the IMEI, the
+quantity, the value and the customer — and no tax breakup, because it is not a tax
+invoice. The customer signs the **original invoice**, not the challan; the challan goes
+by WhatsApp, SMS or plain print. Issuing one notifies the outlet manager's console.
+
 It is the document that lets the goods leave the shop and the customer's proof until
-the invoice is handed over. Its number is what the counter searches for when the
-customer eventually returns.
+the invoice is handed over. Its number is what the counter searches when the customer
+returns.
 
 ### invoice
 The counter's document. The only issuer of numbers.
@@ -452,6 +545,8 @@ The paper trail for the one thing that is easiest to abuse.
 The chain that must never break silently: collected → handover → received → deposited.
 - `id` — ULID, PK
 - `outlet_id`, `rep_user_id` — FK
+- `sale_request_id` — FK, nullable; set when the declaration covers one queue entry,
+  which is the normal case
 - `business_date` — DATE, the day the money was collected
 - `handover_date` — DATE, the day it was actually handed over; often the next day
 - `declared_paise` — int, what the rep says he holds
@@ -463,6 +558,11 @@ The chain that must never break silently: collected → handover → received �
 - `deposited_at`, `deposit_reference`, `bank_account`
 
 `holding` is the visible liability when no manager is present to receive.
+
+**Declared per entry, the moment it happens.** When the manager is absent and the rep
+takes the money, he records it against that queue entry immediately — not in a bulk
+envelope at the end of the day. The manager sees it on his console at once. A day-end
+handover is then a grouping of those declarations, not the moment they first appear.
 
 ### cash_handover_line
 The envelope must be provable line by line, or a variance has no owner.
@@ -539,6 +639,9 @@ The money you have to chase.
 - `credit_note_no`, `credited_paise` — int, the brand rarely pays in full
 - `rejection_reason` — text
 - `deadline_date` — DATE, copied from the scheme at claim time
+- `late_filed` — bool, plus `late_reason`; a claim after the deadline is **flagged, not
+  refused**. Whether it still gets paid depends on the scheme's terms and on whether the
+  credit note has arrived — see Q4.
 
 ### claim_line
 - `id` — ULID, PK
@@ -570,6 +673,19 @@ The sync and audit spine. Append-only.
 - `kind` — enum `challan_pdf | invoice_pdf | signature | circular | photo`
 - `storage_key`, `mime`, `bytes`, `sha256`
 - `uploaded_by`, `uploaded_at`
+
+### notification
+What the console must tell someone, and whether it was seen.
+- `id` — ULID, PK
+- `type` — text, e.g. `challan_issued`, `cash_declared`, `queue_aged`, `claim_overdue`
+- `outlet_id` — FK
+- `recipient_user_id`, `recipient_role` — who should see it
+- `entity_type`, `entity_id` — the thing it is about
+- `severity` — enum `info | attention | urgent`
+- `created_at`, `read_at`
+
+This is how the outlet manager learns a challan went out or that a rep is holding his
+cash. The queue alone would not tell him.
 
 ### exception (derived, not stored)
 Not a table. A query over the others, because a stale flag is worse than no flag.
@@ -655,23 +771,29 @@ the missing supplier signature, and the absent reverse-charge declaration.
 
 ---
 
-## Open questions
+## Decisions taken
 
-Each has a proposed default so brick 1 is not blocked. Your correction overrides it.
+Answered in conversation and now part of the design.
 
-| # | Question | Proposed default |
+| # | Question | Decision |
 |---|---|---|
-| Q1 | Discount limit value | `outlet.discount_limit_paise`, owner-set, one value per outlet, changes logged. No global default shipped. |
-| Q2 | Defective stock: reduce value when it fails, or when the brand credits? | Reduce at failure, to a separate `defective` valuation, and reverse only on the brand's credit note. Stock stops lying to you on day one. |
-| Q3 | May a Samsung rep's phone **queue** a vivo unit? (The manager bills it either way — the word "bill" in the original question meant capture.) | Queueing is allowed — a shop sells what walks in. The entry carries the *selling* brand, so a vivo unit queued by a Samsung rep is flagged for the owner, not blocked. |
-| Q4 | Is the claim deadline separate from the scheme validity window? | Yes. Separate columns, `valid_to` for the sale and `claim_deadline` for the paperwork. They are different dates and conflating them is how money is lost. |
-| Q5 | May an outlet manager approve a scheme? | No. `manager` or `owner` only, matching the design's authority table. |
-| Q6 | *(new, raised by the live invoice)* Must every accessory be serialised? | No. Serialised where a serial exists; counted by quantity in `stock_audit_line` otherwise. |
-| Q7 | *(new)* What does "STOCK SHORT BILL" mean on the current paper? | Unknown. Needs your answer before brick 4 reproduces the template. |
-| Q8 | *(new)* Does an unbilled queue entry release its IMEI, or hold it? | Releases at end of business day. The entry stays `pending` and keeps ageing; the unit returns to `in_stock` so it can be sold to the next customer. |
-| Q9 | *(new)* What does **credit** mean as a payment mode — credit card, or customer credit (pay later)? | Credit card; the live invoice has a Card Type column. If it means pay-later, that is a receivable and a new entity. |
-| Q10 | *(new)* Does the rep take payment routinely at capture, or only when the manager is absent? | Both allowed. Any cash he takes sits in `holding` until a manager receives it. |
-| Q11 | *(new)* May the counter bill a delivery at month-end without the customer present? | **Corrected:** the invoice is raised without waiting for the customer, every day, not only at month-end. Only the printed copy waits for him. |
-| Q12 | *(new)* Does the customer sign anything when the goods leave before the invoice? | Yes — the challan signature on the rep's phone. Without it the goods left on nobody's word. |
-| Q13 | *(new)* When a customer collects an invoice two years later, is it printed Original or Duplicate? | `Original` if no copy was ever handed over; `Duplicate` otherwise. Either way the number, date and amounts are unchanged. |
-| Q14 | *(new)* The invoice template has a customer signature box. Who signs when the invoice is raised with the customer absent? | Left blank and signed on collection, with `customer_absent_at_billing` printed on the face of the invoice. Needs your decision before brick 4. |
+| Q1 | Discount authority | A **percentage per brand**, set by the owner on his manager's advice. Not one number per outlet, not a rupee figure. The arithmetic is Q15. |
+| Q2 | Defective stock valuation | As designed: reduce at failure, reverse on the brand's credit note. |
+| Q3 | A Samsung rep queueing a vivo unit | Allowed both ways. The vivo rep can see what sold of **his** stock and who sold it — his stock, not Samsung's. |
+| Q4 | Claim deadline vs scheme window | Separate dates. The deadline is a **flag, not a wall**: a late claim is allowed with a reason, and whether it is paid depends on the scheme's terms and on the credit note arriving. |
+| Q5 | Who enters and approves a scheme | Entry by a **data entry executive**; approval by manager above or owner. Never the outlet manager. |
+| Q6 | Serialisation | Every unit is serialised. Where the brand gives none, the shop assigns a virtual serial — typed in, or bulk-loaded from XLSX. |
+| Q8 | Does an unbilled queue release its IMEI? | **No, not once paid and delivered.** The unit is `sold`, not `reserved`, and never returns to stock. Only an abandoned entry with no payment releases. |
+| Q9 | What "credit" means | Real customer credit — a known customer, an owner-set limit, goods now and payment later. Not a card. A full ledger is required. |
+| Q10 | When the rep takes money | Only when the manager is absent, and he declares it **per queue entry, immediately**, so the console sees it at once. |
+| Q11 | Billing without the customer | The invoice is raised without waiting for him, every day. Only the paper waits. |
+| Q12 | Who signs what | The customer signs the **original invoice**, not the challan. The challan goes by WhatsApp, SMS or print, and notifies the outlet manager's console. |
+| Q13 | Original or duplicate on a late collection | Always printed as **Original**. |
+| Q14 | The signature box when the customer is absent | Not printed blank. Signed when he collects. |
+
+## Still open
+
+| # | Question | Why it matters |
+|---|---|---|
+| Q7 | What does **"STOCK SHORT BILL"** mean on your current paper? | Brick 4 cannot reproduce the template without it. |
+| Q15 | The discount arithmetic: `÷1.03` (₹24,271.84, an effective 2.91%) or `×0.97` on the taxable value (₹24,250.00, a true 3%)? | It sets the price of every discounted bill, and the two differ by ₹21.84 on a ₹25,000 sale. |
