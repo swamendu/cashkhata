@@ -52,6 +52,8 @@ Full text in `docs/system-design.md`; the PDF carries the three flowcharts.
 - **Schemes** — three amounts wearing one label: invoice discount, company share (a receivable you must
   claim), dealer share (margin forgone, recorded per bill). Claim ledger with ageing
 - **Authority** — the outlet manager is never an approver; discounts are owner or manager-above only
+- **Connectivity** — online only. A disconnection saves nothing: the customer waits, or the details go
+  to a local notepad and a fresh queue entry is created when the line returns
 - **Duty manager** — granted by manager or owner, end of shift, max 12 hours, auto-revoked, actions tagged
 
 ## 4. The build plan
@@ -72,7 +74,7 @@ Full text in `docs/system-design.md`; the PDF carries the three flowcharts.
 | 6 | Stock workspace + audit | A shelf counted, variance approved |
 | 7 | Schemes + claim ledger | ₹2,200 becomes a receivable |
 | 8 | Capture app rebuilt thin | Capture on phone, bill on console |
-| 9 | Offline and sync hardening | Internet pulled mid-bill |
+| 9 | Failure recovery, idempotency and the notepad (online only — no offline capture) | Internet pulled mid-bill |
 | 10 | Reports and exports | Installation Register, GSTR-1, margin, claims |
 | 11 | Rollout outlet by outlet | — |
 

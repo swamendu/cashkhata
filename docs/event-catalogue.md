@@ -104,6 +104,32 @@ recoverable:
 - a number issued for a bill that never completed is **never reused**. The invoice exists as
   a cancelled draft with a reason, so the series stays unbroken.
 
+### The notepad
+
+When the line drops, nothing is saved. The bill does not exist, the challan is not issued, the
+number is not drawn. The customer waits — or the details go into a **notepad**: a scratch pad
+in the console or in the rep's app, holding the customer, the unit and the price so the
+transaction can be re-entered when the line returns.
+
+The notepad has no authority, and that is the point of it:
+
+- it issues no number of any kind;
+- it reserves no IMEI;
+- it creates no event and no server record — it lives on the device and nowhere else;
+- it bills nothing.
+
+When connectivity returns, the notepad **creates a new queue entry**, which is a fresh
+capture: stock is re-checked, the IMEI is re-reserved, the price is re-confirmed with the
+customer. If the unit was sold in the meantime, the new entry says so.
+
+**Cleared on confirmation, never on hope.** A notepad entry is deleted only when the console
+confirms the queue entry or bill is saved. A mid-bill disconnect can leave the server holding
+a bill the console never saw; retrying with the same idempotency key returns that bill instead
+of creating a second one.
+
+**It holds personal data.** A name and a phone number, unencrypted, on a phone carried by a
+brand's employee. The note is purged when used, and never kept past the business day.
+
 ### Connectivity is per device
 
 Shop WiFi and mobile data fail independently. The counter on WiFi can bill while a rep's
@@ -264,4 +290,4 @@ Some things look like events and must not be, because a stored copy of them goes
 | # | Question | Why it matters |
 |---|---|---|
 | E2 | How long do events live before archiving? | The audit trail is permanent; the retry buffer is not. Two different retentions. |
-| E5 | Does brick 9 still exist? | With no offline capture, "offline and sync hardening" becomes **failure recovery and idempotency** — a much smaller brick, but not zero. Confirm before the plan changes. |
+| E5 | Does brick 9 still exist? | **Yes, re-scoped.** It becomes *failure recovery, idempotency and the notepad*. No offline capture, but a disconnection still has to be survivable without losing money or duplicating a bill. |
