@@ -1,0 +1,30 @@
+# Render Blueprint. Push this file and Render builds the service from it.
+#
+# Free plan: no persistent disk, and the filesystem is wiped whenever the service
+# restarts or spins down after 15 minutes idle. The app therefore seeds itself on an
+# empty database — every cold start comes back with the demo day, and nothing you
+# enter survives. That is fine for showing the shop; it is not fine for the shop.
+#
+# To keep data, change plan to starter and uncomment the disk block below.
+services:
+  - type: web
+    name: cashkhata
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: server
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: NODE_ENV
+        value: production
+      # - key: CASHKHATA_DB
+      #   value: /var/data/cashkhata.db
+    # disk:
+    #   name: cashkhata-data
+    #   mountPath: /var/data
+    #   sizeGB: 1

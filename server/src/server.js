@@ -5,6 +5,7 @@ import { extname, join, resolve, dirname, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { openDatabase } from "./db.js";
 import { handle } from "./api.js";
+import { loadSeed } from "./seed.js";
 
 export const VERSION = "0.2.0";
 export const BUILD = "2026-11-26T13:45Z";
@@ -14,6 +15,13 @@ const PUBLIC = resolve(here, "..", "public");
 
 const store = await openDatabase();
 store.migrate();
+
+// A free host wipes the filesystem on every restart, so an empty database seeds itself.
+const empty = store.get("SELECT COUNT(*) AS c FROM outlets").c === 0;
+if (empty) {
+  const counts = loadSeed(store);
+  console.log(`seeded an empty database: ${counts.outlets} outlets, ${counts.invoices} invoices`);
+}
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png" };

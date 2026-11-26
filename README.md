@@ -70,6 +70,27 @@ One file is the whole database.
 Every invoice, line and scheme application is stored in **integer paise**, and the
 database itself refuses a bill that does not add up.
 
+## Deploying to Render
+
+The repo carries `render.yaml`, so Render builds the service from the file:
+
+1. render.com → **New → Blueprint** → pick `swamendu/cashkhata`.
+2. It reads `render.yaml` and creates one free web service, `cashkhata`.
+3. Open the URL it gives you and sign in with a demo phone number.
+
+**Read this before putting anything real in it.** On the free plan Render gives the
+service an ephemeral filesystem and does **not** allow a persistent disk, so the SQLite
+file is wiped whenever the service restarts, redeploys, or spins down after 15 minutes
+idle. The app seeds itself on an empty database, so every cold start comes back with the
+demo day — and nothing entered is kept. First request after a sleep takes about a minute.
+
+To keep real data, either:
+
+- upgrade the service to **Starter ($7/month)** and attach a disk (about $0.25/GB/month)
+  mounted at `/var/data`, setting `CASHKHATA_DB=/var/data/cashkhata.db` — the commented
+  block in `render.yaml` is ready for it; or
+- move to a managed Postgres, which is a change to the data layer, not a config change.
+
 ## Building
 
 There is no local toolchain. Every build is produced by GitHub Actions and
