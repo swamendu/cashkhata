@@ -127,8 +127,21 @@ confirms the queue entry or bill is saved. A mid-bill disconnect can leave the s
 a bill the console never saw; retrying with the same idempotency key returns that bill instead
 of creating a second one.
 
-**It holds personal data.** A name and a phone number, unencrypted, on a phone carried by a
-brand's employee. The note is purged when used, and never kept past the business day.
+**It holds personal data, and the app does not block screenshots.** A name and a phone number
+on a phone carried by a brand's employee. Screenshots are allowed by decision — the owner
+reports bugs with them — so screen content is capturable everywhere in the app, not only here.
+
+A screenshot and a stored note are different exposures, and neither covers the other. A
+screenshot is a deliberate act by a person, one image, at one moment. A note is a file that
+survives closing the app and rides along in a backup or a stolen handset without anyone
+choosing anything.
+
+So the note is held to four rules, all of them free:
+
+- **encrypted at rest**, key in the Android Keystore, never in the app's own storage;
+- **`allowBackup="false"`**, so it never rides into a cloud backup;
+- **purged** on use, on logout, on unpair, and at the end of the business day;
+- **only what the counter needs** — phone, unit, price. No address, no GSTIN, no ID.
 
 ### Connectivity is per device
 
@@ -284,6 +297,7 @@ Some things look like events and must not be, because a stored copy of them goes
 | E1 | The challan number, offline | **Option C — online only.** The challan is issued only with a connection, and its number comes from the server at that moment. No offline capture, no reserved blocks, no per-device series. |
 | E3 | Does the phone keep its events forever? | It does not need to. Always online means events are forwarded as they happen; the phone holds only the retry buffer. |
 | E4 | Is `payment.collected` really a phone event? | Yes, and it stays one — the rep may take money when the manager is absent, with a connection. |
+| E6 | Are screenshots blocked in the app? | **No — allowed.** The owner reports bugs with screenshots, so `FLAG_SECURE` would fight the only testing loop there is. The cost is accepted: anything on screen is capturable, so screens show only what the task needs. |
 
 ## Still open
 
