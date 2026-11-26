@@ -1,5 +1,5 @@
 // cashkhata console. Vanilla, no build step. One state object, one render.
-const BUILD = "0.9.1 · 2026-11-26T18:45Z";
+const BUILD = "0.9.2 · 2026-11-26T19:10Z";
 const app = document.getElementById("app");
 const state = { token: localStorage.getItem("ck_token"), view: "home", ref: null, payments: [], invoice: null, error: "", loading: false };
 const token = () => state.token;
@@ -189,15 +189,15 @@ async function renderOwner(me) {
 }
 
 /* ---------------------------------------------------------------- invoice */
-const GRID = `<svg class="grid" viewBox="0 0 595 842" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">
-  <g fill="none" stroke="#000" stroke-width="0.7">
-    <rect x="20" y="20" width="555" height="800"/>
-    <path d="M20 40H575 M20 127H575 M20 203H575 M20 223H575 M20 566H575 M20 740H575"/>
-    <path d="M297.5 40H575 M297.5 165H575"/>
+const GRID = `<svg class="grid" viewBox="0 0 595 842" xmlns="http://www.w3.org/2000/svg" shape-rendering="geometricPrecision">
+  <g fill="none" stroke="#000" stroke-width="0.8" stroke-linecap="butt">
+    <path d="M20 40H575.2 M20 127H575.2 M20 203H575.2 M20 223H575.2 M20 566H575.2 M20 740H575.2"/>
+    <path d="M297.5 40H575.2 M297.5 165H575.2"/>
     <path d="M297.5 40V203 M436.2 40V203"/>
     <path d="M50 203V566 M250 203V566 M300 203V566 M360 203V566 M430 203V566 M480 203V566"/>
     <path d="M480 566V698"/>
-    <path d="M480 584H575 M480 602H575 M480 620H575 M480 638H575 M480 656H575 M480 674H575"/>
+    <path d="M480 584H575.2 M480 602H575.2 M480 620H575.2 M480 638H575.2 M480 656H575.2 M480 674H575.2"/>
+    <rect x="20" y="20" width="555" height="800"/>
   </g>
 </svg>`;
 
