@@ -1,0 +1,18 @@
+{
+  "name": "cashkhata-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "cashkhata server - one truth for eleven outlets",
+  "scripts": {
+    "start": "node src/server.js",
+    "seed": "node scripts/load-seed.js",
+    "test": "node --test test/"
+  },
+  "dependencies": {
+    "sql.js": "^1.13.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -21,8 +21,8 @@ inheriting it.
 
 ## Status
 
-Nothing is built yet. The six design bricks (0.1–0.6) are drafted and awaiting correction;
-the build starts at brick 1.
+The six design bricks (0.1–0.6) are drafted. Brick 1 is underway: the server skeleton runs,
+loads the seed day, and its money maths and reconciliation gates pass in CI.
 
 - [x] 0.1 Entity schema - draft, awaiting correction
 - [x] 0.2 Event catalogue - draft, awaiting correction
@@ -45,8 +45,26 @@ the build starts at brick 1.
 - `docs/permission-matrix.md` - brick 0.4, every capability and who may use it
 - `docs/sync-contract.md` - brick 0.5, retries, idempotency and the in-flight bill
 - `docs/screens.md` - brick 0.6, every screen and what it must show
+- `server/` - brick 1, the server skeleton: schema, money maths, API
+- `seed/day1.json` - the synthetic day, in paise
 - `docs/system-design.pdf` - the design with three flowcharts
 - `docs/system-design-deck.html` - the design as a slide deck
+
+## Running the server
+
+```bash
+cd server
+npm install
+npm run seed     # loads seed/day1.json into a fresh SQLite file
+npm start        # http://localhost:8080
+npm test         # money maths, reconciliation gates, API
+```
+
+SQLite via sql.js (WebAssembly), so there is no native build and nothing to compile.
+One file is the whole database.
+
+Every invoice, line and scheme application is stored in **integer paise**, and the
+database itself refuses a bill that does not add up.
 
 ## Building
 
