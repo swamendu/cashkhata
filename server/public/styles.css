@@ -1,0 +1,27 @@
+*{box-sizing:border-box;margin:0}
+:root{--ink:#12161c;--mute:#5c6b7a;--line:#e2e6ea;--accent:#1f4e79;--warn:#a8442a;--ok:#1e6b45;--bg:#f7f8fa}
+body{font:15px/1.45 Arial,Helvetica,sans-serif;color:var(--ink);background:var(--bg)}
+header{background:var(--accent);color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center}
+header b{font-size:16px;letter-spacing:.02em}
+header button{background:rgba(255,255,255,.16);border:0;color:#fff;padding:7px 11px;border-radius:6px;font:inherit;font-size:13px}
+main{padding:16px;max-width:520px;margin:0 auto}
+h1{font-size:19px;margin-bottom:4px}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:22px 0 8px}
+p.sub{color:var(--mute);font-size:13px;margin-bottom:18px}
+label{display:block;font-size:12px;color:var(--mute);margin:14px 0 5px}
+input{width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff}
+button.primary{width:100%;padding:13px;margin-top:16px;background:var(--accent);color:#fff;border:0;border-radius:8px;font:inherit;font-weight:700}
+button.ghost{width:100%;padding:11px;margin-top:8px;background:#fff;border:1px solid var(--line);border-radius:8px;font:inherit;color:var(--ink)}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:10px}
+.card .k{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+.card .v{font-size:22px;font-weight:700;margin-top:3px;font-variant-numeric:tabular-nums}
+.card .v.warn{color:var(--warn)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row{display:flex;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid var(--line);font-size:14px}
+.row:last-child{border-bottom:0}
+.row .amt{font-variant-numeric:tabular-nums;font-weight:700}
+.tag{display:inline-block;font-size:11px;padding:2px 7px;border-radius:20px;background:#eef2f6;color:var(--mute)}
+.empty{color:var(--mute);font-size:13px;padding:14px 0}
+footer{padding:20px 16px 28px;text-align:center;color:var(--mute);font-size:11px}
+.err{background:#fdf0ed;border:1px solid #f3cfc6;color:var(--warn);padding:10px;border-radius:8px;font-size:13px;margin-top:12px}
+.soon{background:#fff;border:1px dashed var(--line);border-radius:10px;padding:18px;color:var(--mute);font-size:13px}

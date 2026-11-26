@@ -29,8 +29,24 @@ store.transaction(() => {
     store.run("INSERT OR IGNORE INTO users (id,name,phone,role,brand_id) VALUES (?,?,?,?,?)",
       [id, `Rep ${id}`, `90000${id.replace(/\D/g, "")}`, "brand_rep", brand]);
   }
-  store.run("INSERT OR IGNORE INTO users (id,name,phone,role) VALUES (?,?,?,?)",
-    ["U-301", "Counter Manager", "9000030001", "outlet_manager"]);
+  // One demo user per role, so every landing page can be seen. Synthetic numbers.
+  const demo = [
+    ["U-001", "Owner", "9000000001", "owner"],
+    ["U-002", "Area Manager", "9000000002", "manager"],
+    ["U-301", "Counter Manager", "9000030001", "outlet_manager"],
+    ["U-401", "Duty Manager", "9000000004", "duty_manager"],
+    ["U-501", "Stock Auditor", "9000000005", "stock_auditor"],
+    ["U-601", "Data Entry", "9000000006", "data_entry"],
+    ["U-102", "Rep S. Mishra", "9000000102", "brand_rep"],
+    ["U-103", "Rep A. Pradhan", "9000000103", "brand_rep"],
+    ["U-104", "Rep J. Sethi", "9000000104", "brand_rep"],
+  ];
+  for (const u of demo) {
+    store.run("INSERT OR REPLACE INTO users (id,name,phone,role) VALUES (?,?,?,?)", u);
+  }
+  store.run("UPDATE users SET brand_id = 'BR-SAM' WHERE id = 'U-102'");
+  store.run("UPDATE users SET brand_id = 'BR-VIV' WHERE id = 'U-103'");
+  store.run("UPDATE users SET brand_id = 'BR-OPP' WHERE id = 'U-104'");
 
   for (const c of seed.customers) {
     store.run("INSERT INTO customers (id,name,phone,state_code,credit_allowed,credit_limit_paise,credit_terms_days) VALUES (?,?,?,?,?,?,?)",
@@ -72,6 +88,24 @@ store.transaction(() => {
        String(p.invoice_no).startsWith("SR:") ? String(p.invoice_no).slice(3) : null,
        p.mode, p.amount, p.utr_or_auth || null, p.collected_by, seed.business_date, p.note || null]);
   }
+
+  for (const h of seed.cash_handovers) {
+    store.run(`INSERT INTO cash_handovers (id,outlet_id,rep_user_id,business_date,declared_paise,state,
+      received_by,received_paise,variance_paise,note) VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      [h.handover, h.outlet, h.rep, h.business_date, h.declared, h.state,
+       h.received_by || null, h.received, h.variance, h.note || null]);
+  }
+  for (const e of seed.cash_expenses) {
+    store.run(`INSERT INTO cash_expenses (id,outlet_id,business_date,head,amount_paise,paid_to,recorded_by)
+      VALUES (?,?,?,?,?,?,?)`,
+      [e.expense, e.outlet, e.business_date, e.head, e.amount, e.paid_to || null, e.recorded_by || null]);
+  }
+  const d = seed.day_close;
+  store.run(`INSERT INTO day_close (outlet_id,business_date,invoice_count,gross_paise,cash_collected_paise,
+    cash_expenses_paise,cash_deposited_paise,cash_expected_paise,cash_counted_paise,cash_variance_paise,status)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+    [d.outlet, d.business_date, d.invoice_count, d.gross, d.cash_collected, d.cash_expenses,
+     d.cash_deposited, d.cash_expected, d.cash_counted, d.variance, "closed"]);
 });
 
 const n = (t) => store.get(`SELECT COUNT(*) AS c FROM ${t}`).c;

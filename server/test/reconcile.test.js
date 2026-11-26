@@ -81,10 +81,12 @@ test("R5 issued invoices = numbers consumed minus cancelled", () => {
   assert.equal(issued, consumed - cancelled);
 });
 
-test("R6 units sold = total quantity on invoice lines", () => {
-  const sold = seed.stock_units.filter((u) => u.state === "sold").length;
+test("R6 units sold = qty invoiced + delivered with no invoice yet", () => {
+  const sold = seed.stock_units.filter((u) => u.state === "sold");
   const qty = seed.invoice_lines.reduce((a, l) => a + l.qty, 0);
-  assert.equal(sold, qty);
+  const deliveredUnbilled = sold.filter((u) => !u.invoice_no).length;
+  assert.equal(sold.length, qty + deliveredUnbilled);
+  assert.equal(deliveredUnbilled, 2, "the two deliveries that left without an invoice");
 });
 
 test("R7 day close: collected - expenses - deposited = expected, variance zero", () => {

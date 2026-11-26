@@ -57,8 +57,12 @@ cd server
 npm install
 npm run seed     # loads seed/day1.json into a fresh SQLite file
 npm start        # http://localhost:8080
-npm test         # money maths, reconciliation gates, API
+npm test         # money maths, reconciliation gates, API, login and role routing
 ```
+
+Then open `http://localhost:8080` and sign in with a demo phone number — `9000000001`
+for the owner, `9000030001` for the outlet manager. **There is no password in this
+build**; the PIN arrives with real authentication. Each role lands on a different home.
 
 SQLite via sql.js (WebAssembly), so there is no native build and nothing to compile.
 One file is the whole database.

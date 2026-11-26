@@ -6,8 +6,17 @@ process.env.NODE_ENV = "test";
 const { server, VERSION } = await import("../src/server.js");
 const port = await new Promise((r) => server.listen(0, () => r(server.address().port)));
 const base = `http://127.0.0.1:${port}`;
+
+// these endpoints now require a session, so the suite signs in as the owner first
+const login = await (await fetch(base + "/api/login", {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({ phone: "9000000001" }),
+})).json();
+const auth = { authorization: `Bearer ${login.token}` };
+
 const get = async (p) => {
-  const res = await fetch(base + p);
+  const res = await fetch(base + p, { headers: auth });
   return { status: res.status, body: await res.json() };
 };
 

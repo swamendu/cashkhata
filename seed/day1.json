@@ -892,94 +892,31 @@
    "serial": "356789000000075",
    "sku": "SKU-F56",
    "outlet": "S01",
-   "state": "in_stock",
+   "state": "sold",
    "cost": 19650,
    "received": "2026-11-24 00:00:00",
    "invoice_no": null
   },
   {
    "serial": "356789000000076",
-   "sku": "SKU-M35",
-   "outlet": "S01",
-   "state": "in_stock",
-   "cost": 15200,
+   "sku": "SKU-G64",
+   "outlet": "S03",
+   "state": "sold",
+   "cost": 13850,
    "received": "2026-11-24 00:00:00",
    "invoice_no": null
   },
   {
    "serial": "356789000000077",
-   "sku": "SKU-A79",
+   "sku": "SKU-F56",
    "outlet": "S01",
    "state": "in_stock",
-   "cost": 15600,
+   "cost": 19650,
    "received": "2026-11-24 00:00:00",
    "invoice_no": null
   },
   {
    "serial": "356789000000078",
-   "sku": "SKU-T3X",
-   "outlet": "S01",
-   "state": "in_stock",
-   "cost": 13400,
-   "received": "2026-11-24 00:00:00",
-   "invoice_no": null
-  },
-  {
-   "serial": "356789000000079",
-   "sku": "SKU-CE4",
-   "outlet": "S01",
-   "state": "in_stock",
-   "cost": 21800,
-   "received": "2026-11-24 00:00:00",
-   "invoice_no": null
-  },
-  {
-   "serial": "356789000000080",
-   "sku": "SKU-G64",
-   "outlet": "S01",
-   "state": "in_stock",
-   "cost": 13850,
-   "received": "2026-11-24 00:00:00",
-   "invoice_no": null
-  },
-  {
-   "serial": "356789000000081",
-   "sku": "SKU-VAC15",
-   "outlet": "S01",
-   "state": "in_stock",
-   "cost": 31200,
-   "received": "2026-11-24 00:00:00",
-   "invoice_no": null
-  },
-  {
-   "serial": "356789000000082",
-   "sku": "SKU-VRF260",
-   "outlet": "S01",
-   "state": "in_stock",
-   "cost": 24100,
-   "received": "2026-11-24 00:00:00",
-   "invoice_no": null
-  },
-  {
-   "serial": "356789000000083",
-   "sku": "SKU-BZ40",
-   "outlet": "S01",
-   "state": "in_stock",
-   "cost": 1180,
-   "received": "2026-11-24 00:00:00",
-   "invoice_no": null
-  },
-  {
-   "serial": "356789000000084",
-   "sku": "SKU-F56",
-   "outlet": "S01",
-   "state": "in_stock",
-   "cost": 19650,
-   "received": "2026-11-24 00:00:00",
-   "invoice_no": null
-  },
-  {
-   "serial": "356789000000085",
    "sku": "SKU-M35",
    "outlet": "S01",
    "state": "in_stock",
@@ -988,7 +925,7 @@
    "invoice_no": null
   },
   {
-   "serial": "356789000000086",
+   "serial": "356789000000079",
    "sku": "SKU-A79",
    "outlet": "S01",
    "state": "in_stock",
@@ -997,7 +934,7 @@
    "invoice_no": null
   },
   {
-   "serial": "356789000000087",
+   "serial": "356789000000080",
    "sku": "SKU-T3X",
    "outlet": "S01",
    "state": "in_stock",
@@ -1006,7 +943,7 @@
    "invoice_no": null
   },
   {
-   "serial": "356789000000088",
+   "serial": "356789000000081",
    "sku": "SKU-CE4",
    "outlet": "S01",
    "state": "in_stock",
@@ -1015,7 +952,7 @@
    "invoice_no": null
   },
   {
-   "serial": "356789000000089",
+   "serial": "356789000000082",
    "sku": "SKU-G64",
    "outlet": "S01",
    "state": "in_stock",
@@ -1024,7 +961,7 @@
    "invoice_no": null
   },
   {
-   "serial": "356789000000090",
+   "serial": "356789000000083",
    "sku": "SKU-VAC15",
    "outlet": "S01",
    "state": "in_stock",
@@ -1033,7 +970,7 @@
    "invoice_no": null
   },
   {
-   "serial": "356789000000091",
+   "serial": "356789000000084",
    "sku": "SKU-VRF260",
    "outlet": "S01",
    "state": "in_stock",
@@ -1042,7 +979,7 @@
    "invoice_no": null
   },
   {
-   "serial": "356789000000092",
+   "serial": "356789000000085",
    "sku": "SKU-BZ40",
    "outlet": "S01",
    "state": "in_stock",
@@ -1051,7 +988,88 @@
    "invoice_no": null
   },
   {
+   "serial": "356789000000086",
+   "sku": "SKU-F56",
+   "outlet": "S01",
+   "state": "in_stock",
+   "cost": 19650,
+   "received": "2026-11-24 00:00:00",
+   "invoice_no": null
+  },
+  {
+   "serial": "356789000000087",
+   "sku": "SKU-M35",
+   "outlet": "S01",
+   "state": "in_stock",
+   "cost": 15200,
+   "received": "2026-11-24 00:00:00",
+   "invoice_no": null
+  },
+  {
+   "serial": "356789000000088",
+   "sku": "SKU-A79",
+   "outlet": "S01",
+   "state": "in_stock",
+   "cost": 15600,
+   "received": "2026-11-24 00:00:00",
+   "invoice_no": null
+  },
+  {
+   "serial": "356789000000089",
+   "sku": "SKU-T3X",
+   "outlet": "S01",
+   "state": "in_stock",
+   "cost": 13400,
+   "received": "2026-11-24 00:00:00",
+   "invoice_no": null
+  },
+  {
+   "serial": "356789000000090",
+   "sku": "SKU-CE4",
+   "outlet": "S01",
+   "state": "in_stock",
+   "cost": 21800,
+   "received": "2026-11-24 00:00:00",
+   "invoice_no": null
+  },
+  {
+   "serial": "356789000000091",
+   "sku": "SKU-G64",
+   "outlet": "S01",
+   "state": "in_stock",
+   "cost": 13850,
+   "received": "2026-11-24 00:00:00",
+   "invoice_no": null
+  },
+  {
+   "serial": "356789000000092",
+   "sku": "SKU-VAC15",
+   "outlet": "S01",
+   "state": "in_stock",
+   "cost": 31200,
+   "received": "2026-11-24 00:00:00",
+   "invoice_no": null
+  },
+  {
    "serial": "356789000000093",
+   "sku": "SKU-VRF260",
+   "outlet": "S01",
+   "state": "in_stock",
+   "cost": 24100,
+   "received": "2026-11-24 00:00:00",
+   "invoice_no": null
+  },
+  {
+   "serial": "356789000000094",
+   "sku": "SKU-BZ40",
+   "outlet": "S01",
+   "state": "in_stock",
+   "cost": 1180,
+   "received": "2026-11-24 00:00:00",
+   "invoice_no": null
+  },
+  {
+   "serial": "356789000000095",
    "sku": "SKU-F56",
    "outlet": "S01",
    "state": "defective",
@@ -1060,7 +1078,7 @@
    "invoice_no": null
   },
   {
-   "serial": "356789000000094",
+   "serial": "356789000000096",
    "sku": "SKU-M35",
    "outlet": "S01",
    "state": "defective",
@@ -1069,7 +1087,7 @@
    "invoice_no": null
   },
   {
-   "serial": "356789000000095",
+   "serial": "356789000000097",
    "sku": "SKU-A79",
    "outlet": "S01",
    "state": "missing",
@@ -1078,7 +1096,7 @@
    "invoice_no": null
   },
   {
-   "serial": "356789000000096",
+   "serial": "356789000000098",
    "sku": "SKU-T3X",
    "outlet": "S01",
    "state": "in_transit",
@@ -1087,7 +1105,7 @@
    "invoice_no": null
   },
   {
-   "serial": "356789000000097",
+   "serial": "356789000000099",
    "sku": "SKU-CE4",
    "outlet": "S01",
    "state": "in_transit",
@@ -1258,7 +1276,7 @@
    "rep_brand": "BR-SAM",
    "customer": "C-02",
    "sku": "SKU-F56",
-   "price_quoted": 19499,
+   "price_quoted": 1949900,
    "intent": "CASH",
    "status": "billed",
    "invoice_no": "S01/SA2627/05621",
@@ -1271,7 +1289,7 @@
    "rep_brand": "BR-VIV",
    "customer": "C-04",
    "sku": "SKU-T3X",
-   "price_quoted": 15499,
+   "price_quoted": 1549900,
    "intent": "CASH",
    "status": "billed",
    "invoice_no": "S01/SA2627/05624",
@@ -1284,7 +1302,7 @@
    "rep_brand": "BR-SAM",
    "customer": "C-02",
    "sku": "SKU-F56",
-   "price_quoted": 19499,
+   "price_quoted": 1949900,
    "intent": "CASH",
    "status": "pending",
    "invoice_no": null,
@@ -1297,7 +1315,7 @@
    "rep_brand": "BR-OPP",
    "customer": "C-05",
    "sku": "SKU-G64",
-   "price_quoted": 15999,
+   "price_quoted": 1599900,
    "intent": "UPI",
    "status": "pending",
    "invoice_no": null,
@@ -1310,7 +1328,7 @@
    "rep_brand": "BR-SAM",
    "customer": "C-06",
    "sku": "SKU-M35",
-   "price_quoted": 17499,
+   "price_quoted": 1749900,
    "intent": "CASH",
    "status": "pending",
    "invoice_no": null,
@@ -1323,7 +1341,7 @@
    "rep_brand": "BR-SAM",
    "customer": "C-09",
    "sku": "SKU-T3X",
-   "price_quoted": 15499,
+   "price_quoted": 1549900,
    "intent": "CASH",
    "status": "pending",
    "invoice_no": null,
