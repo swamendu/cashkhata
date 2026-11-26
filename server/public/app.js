@@ -1,5 +1,5 @@
 // cashkhata console. Vanilla, no build step. One state object, one render.
-const BUILD = "0.7.0 · 2026-11-26T17:20Z";
+const BUILD = "0.8.0 · 2026-11-26T17:55Z";
 const app = document.getElementById("app");
 const state = { token: localStorage.getItem("ck_token"), view: "home", ref: null, payments: [], invoice: null, error: "", loading: false };
 const token = () => state.token;
@@ -210,6 +210,7 @@ async function renderInvoice(me) {
   const sl = inv.seller || {}, by = inv.buyer || {}, T = inv.totals, P = inv.payments || [], L = inv.lines;
   const modes = P.map((p) => p.mode.toUpperCase()).join(", ") || "CASH";
   const rnd = Number(T.round_off || 0);
+  const disc = L.reduce((a, l) => a + Number(l.discount || 0), 0);
   shell(me, `
     <div class="no-print">
       <h1>Invoice issued</h1>
@@ -229,68 +230,82 @@ async function renderInvoice(me) {
       <p class="sub" style="margin-top:16px;font-size:12px">The full A4 invoice is below — swipe it sideways to read.</p>
     </div>
 
-    <div class="sheetwrap"><div class="sheet" id="sheet">
-      <div class="inv-title-bar">TAX INVOICE</div>
-      <table class="frame"><tr>
-        <td class="f-logo"><div class="logo-box">logo</div></td>
-        <td class="f-seller">
-          <div class="s-name">${esc(sl.name || "")}</div>
-          <div class="s-line">${esc(sl.counter || "")}</div>
-          <div class="s-line">${esc(sl.address || "")}</div>
-          <div class="s-line"><b>GSTIN:</b> ${esc(sl.gstin || "")} &nbsp; <b>PAN:</b> ${esc(sl.pan || "—")}</div>
-        </td>
-        <td class="f-meta"><table class="meta">
-          <tr><td class="k">Invoice No</td><td class="v">${esc(inv.invoice_no)}</td></tr>
-          <tr><td class="k">Date</td><td class="v">${esc(inv.date)}</td></tr>
-          <tr><td class="k">Note</td><td class="v">${esc(modes)}</td></tr>
-          <tr><td class="k">Copy</td><td class="v">Original for Recipient</td></tr>
-        </table></td>
-      </tr>
-      <tr><td colspan="3" class="f-buyer"><b>Buyer:</b> ${esc(by.name || "")}${by.address ? " · " + esc(by.address) : ""} · ${esc(by.phone || "")}
-        <span class="f-pos">Place of Supply Odisha (${esc(inv.place_of_supply)})</span></td></tr>
+    <div class="sheetwrap"><div class="inv" id="sheet">
+      <table class="inv-t">
+        <tr><td colspan="4" class="inv-title">TAX INVOICE</td></tr>
+        <tr>
+          <td rowspan="4" class="inv-shop">
+            <div class="inv-name">${esc(sl.name || "")}</div>
+            <div class="inv-l">${esc(sl.counter || "")}</div>
+            <div class="inv-l">${esc(sl.address || "")}</div>
+            <div class="inv-l">PIN CODE - ${esc((sl.address || "").split("-").pop().trim())}</div>
+            <div class="inv-l">${esc(sl.gstin ? "GSTIN: " + sl.gstin : "")}</div>
+          </td>
+          <td class="inv-k">No</td><td colspan="2" class="inv-v">${esc(inv.invoice_no)}</td>
+        </tr>
+        <tr><td class="inv-k">Date</td><td colspan="2" class="inv-v">${esc(inv.date)}</td></tr>
+        <tr><td class="inv-k">Del. Note</td><td colspan="2" class="inv-v">${esc(inv.del_note || "—")}</td></tr>
+        <tr><td class="inv-k">Pay Mode</td><td colspan="2" class="inv-v">${esc(modes)}</td></tr>
+        <tr>
+          <td colspan="2" class="inv-buyer">
+            <div class="inv-bname">Buyer: ${esc(by.name || "")}</div>
+            <div class="inv-l">${esc(by.address || "")}</div>
+            <div class="inv-l">Ph: ${esc(by.phone || "")}</div>
+          </td>
+          <td colspan="2" class="inv-buyer-r">
+            <div class="inv-l">Place of Supply: Odisha (${esc(inv.place_of_supply)})</div>
+            <div class="inv-l">State Code: ${esc(sl.state_code || "")}</div>
+          </td>
+        </tr>
       </table>
 
-      <table class="lines"><thead><tr>
-        <th class="c-sl">Sl</th><th class="c-desc">Description</th><th class="c-hsn">HSN</th>
-        <th class="c-num">Qty</th><th class="c-num">Rate</th><th class="c-per">Per</th><th class="c-num">Taxable</th>
-        <th class="c-num">GST</th><th class="c-num">CGST</th><th class="c-num">SGST</th><th class="c-num">Amount</th>
-      </tr></thead><tbody>
-        ${L.map((l) => `<tr><td>${l.sl}</td>
-          <td>${esc(l.description)}${l.serial ? `<div class="sr">SR/IMEI ${esc(l.serial)}</div>` : ""}</td>
-          <td>${esc(l.hsn)}</td><td class="c-num">${esc(l.qty)}</td><td class="c-num">${esc(l.rate)}</td><td class="c-per">pcs</td>
-          <td class="c-num">${esc(l.taxable)}</td><td class="c-num">${esc(l.gst_pct)}%</td>
-          <td class="c-num">${esc(l.cgst)}</td><td class="c-num">${esc(l.sgst)}</td><td class="c-num">${esc(l.amount)}</td></tr>`).join("")}
-      </tbody></table>
-
-      <table class="tot">
-        <tr><td class="t-l">Amount: ${esc(amountInWords(Math.round(Number(T.total) * 100)))}</td><td class="t-k">Total Value</td><td class="t-v">${esc(T.taxable)}</td></tr>
-        <tr><td class="t-l"></td><td class="t-k">CGST</td><td class="t-v">${esc(T.cgst)}</td></tr>
-        <tr><td class="t-l"></td><td class="t-k">SGST</td><td class="t-v">${esc(T.sgst)}</td></tr>
-        ${rnd !== 0 ? `<tr><td class="t-l"></td><td class="t-k">Round Off</td><td class="t-v">${esc(T.round_off)}</td></tr>` : ""}
-        <tr class="t-grand"><td class="t-l"></td><td class="t-k">Grand Total</td><td class="t-v">₹ ${esc(T.total)}</td></tr>
+      <table class="inv-t inv-items">
+        <thead><tr>
+          <th class="i-sl">Sl</th><th class="i-desc">Desc</th><th class="i-hsn">HSN</th>
+          <th class="i-qty">Qty</th><th class="i-rate">Rate</th><th class="i-per">Per</th><th class="i-amt">Amt</th>
+        </tr></thead>
+        <tbody>
+          ${L.map((l) => `<tr>
+            <td>${l.sl}</td>
+            <td>${esc(l.description)}${l.discount_pct ? ` (-${esc(l.discount_pct)}% off)` : ""}
+              ${l.serial ? `<div class="inv-sr">SR/IMEI: ${esc(l.serial)}</div>` : ""}</td>
+            <td>${esc(l.hsn)}</td><td class="c">${esc(l.qty)}</td>
+            <td class="r">${esc(l.rate)}</td><td class="c">pcs</td><td class="r">${esc(l.amount)}</td>
+          </tr>`).join("")}
+        </tbody>
       </table>
 
-      <table class="frame2"><tr>
-        <td class="pay"><div class="k">Payment</div><table class="payt">
-          <tr><th>Mode</th><th>Ref</th><th class="c-num">Amount</th></tr>
-          ${P.map((p) => `<tr><td>${esc(p.mode.toUpperCase())}</td><td></td><td class="c-num">${esc(p.amount)}</td></tr>`).join("")}
-        </table></td>
-        <td class="bank"><div class="k">Bank</div><div class="s-line">${esc(sl.bank || "—")}</div>
-          <div class="s-line" style="margin-top:6px">E &amp; O.E.</div></td>
-      </tr></table>
+      <table class="inv-t inv-sum">
+        <tr>
+          <td class="s-left" rowspan="7">
+            <div class="inv-l">Amount: ${esc(amountInWords(Math.round(Number(T.total) * 100)))}</div>
+            <div class="inv-l" style="margin-top:4px">Paid: ₹ ${esc(T.total)} (${P.map((p) => esc(p.mode.toUpperCase()) + " " + esc(p.amount)).join(", ") || "CASH"})</div>
+          </td>
+          <td class="s-k">Taxable Value</td><td class="s-v">${esc(T.taxable)}</td>
+        </tr>
+        <tr><td class="s-k">Item Discount</td><td class="s-v">${disc > 0 ? "-" + esc(disc.toFixed(2)) : "0.00"}</td></tr>
+        <tr><td class="s-k">CGST</td><td class="s-v">${esc(T.cgst)}</td></tr>
+        <tr><td class="s-k">SGST</td><td class="s-v">${esc(T.sgst)}</td></tr>
+        <tr><td class="s-k">Round Off</td><td class="s-v">${rnd === 0 ? "0.00" : esc(T.round_off)}</td></tr>
+        <tr><td class="s-k s-grand">Grand Total</td><td class="s-v s-grand">₹ ${esc(T.total)}</td></tr>
+      </table>
 
-      <table class="frame2"><tr>
-        <td class="decl"><div class="s-line">Declaration: this invoice shows the actual price of the goods.</div>
-          <div class="s-line">Subject to Cuttack jurisdiction.</div>
-          <div class="s-line"><b>Goods once sold cannot be returned.</b></div></td>
-        <td class="sign"><div class="s-line">For ${esc(sl.name || "")}</div><div class="sign-line"></div>
-          <div class="s-line">Authorised Signatory</div></td>
-      </tr></table>
-
-      <table class="strip"><tr>
-        <td><span class="k">ISD</span> ${esc(inv.rep || "—")}</td>
-        <td class="c-num"><span class="k">Delivered From</span> ${esc(sl.counter || "")} · Page 1 of 1</td>
-      </tr></table>
+      <table class="inv-t inv-foot">
+        <tr>
+          <td class="f-decl">
+            <div class="inv-l">Declaration: We declare this invoice shows the actual price of goods.</div>
+            <div class="inv-l">Subject to Cuttack Jurisdiction</div>
+            <div class="inv-l inv-strong">GOODS ONCE SOLD CANNOT BE RETURNED</div>
+            <div class="inv-l" style="margin-top:6px">Bank: ${esc(sl.bank || "—")}</div>
+          </td>
+          <td class="f-sign">
+            <div class="inv-l">For, ${esc(sl.name || "")}</div>
+            <div class="inv-signline"></div>
+            <div class="inv-l">Authorised Signatory</div>
+          </td>
+        </tr>
+      </table>
+      <div class="inv-gen">Computer generated invoice · ISD ${esc(inv.rep || "—")} · Page 1 of 1</div>
     </div></div>`);
   document.getElementById("print").onclick = () => window.print();
   document.getElementById("again").onclick = () => { state.view = "home"; state.invoice = null; render(); };

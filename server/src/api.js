@@ -119,7 +119,7 @@ export async function handle(store, req, res, url) {
         : null;
       return send(200, {
         invoice_no: inv.invoice_no, outlet: inv.outlet_id, date: inv.invoice_date, status: inv.status,
-        place_of_supply: inv.place_of_supply_state_code,
+        place_of_supply: inv.place_of_supply_state_code, del_note: inv.sale_request_id || "",
         seller: outlet ? {
           name: outlet.legal_name || outlet.name, counter: outlet.name,
           address: [outlet.district, outlet.pincode].filter(Boolean).join(" - "),
