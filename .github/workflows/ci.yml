@@ -53,4 +53,4 @@ jobs:
           cache-dependency-path: server/package-lock.json
       - run: npm ci
       - name: Same suite, Postgres driver
-        run: npx --no-install node --test --test-concurrency=1 test/
+        run: node --test --test-concurrency=1 test/*.test.js
