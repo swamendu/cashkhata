@@ -230,10 +230,12 @@ The narrowest role, and deliberately so:
 | P6 | Who scans serials during an audit? | **The brand rep scans his own brand's physical stock** and the system matches it. The stock auditor reviews the variance and approves it. The outlet manager does neither. |
 | P7 | Who may see customer data? | **The owner only.** Not the manager, not the outlet manager, not data entry. |
 | P8 | Are cash expenses paid out of the box recorded? | **Yes** — every rupee that leaves the cash box for a shop expense is entered on the console and reduces the cash expected at close. |
+| P10 | Who authorises a stock transfer between outlets? | **Outlet manager to outlet manager.** The sending manager requests and dispatches; the receiving manager accepts. No manager above is involved, and a unit in between belongs to neither. |
+| P11 | Does a transfer carry a document? | **Yes — a transfer challan**, virtual by default (on screen and as a PDF) and printable when someone wants paper. |
 
 ## Still open
 
 | # | Question | Assumed |
 |---|---|---|
 | P5 | Is a **two-person rule** needed for write-offs above a value? | Yes above a threshold you set. A write-off is the easiest way to hide a stolen handset. |
-| P9 | Does the **stock auditor's variance approval** replace the manager's, or does a large variance still need a manager above? | Replaces it up to a threshold; above that, the manager above co-signs. Needs your number. |
+| P9 | At what value does a stock loss need the **owner's sign-off** rather than the auditor closing it? | Proposed ₹5,000, plus a mandatory escalation for any loss that repeats for the same brand or shift, whatever its value. Needs your number. |

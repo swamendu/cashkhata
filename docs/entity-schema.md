@@ -328,7 +328,7 @@ transfer is indistinguishable from a theft.
 - `approved_by`, `approved_at` — the **sending** outlet manager
 - `received_by`, `received_at` — the **receiving** outlet manager
 - `dispatched_at`, `transporter`, `vehicle_no`
-- `document_attachment_id` — FK; the delivery challan that travels with the goods
+- `challan_id` — FK; the transfer challan, virtual by default and printable on demand
 - `disputed_at`, `dispute_reason` — units arrived short or damaged
 - `expected_value_paise` — int, cost of the units being moved
 
@@ -486,13 +486,16 @@ leaving the request `pending` and the unit back in `in_stock`. See Q8.
 - `unit_price_paise` — int
 
 ### delivery_challan
-The rep's document. Own series. **Never consumes an invoice number.**
+The document that moves goods. Own series. **Never consumes an invoice number.**
 - `id` — ULID, PK
 - `number` — text, from the challan series, unique
-- `outlet_id`, `sale_request_id`, `issued_by` — FK
-- `challan_date` — DATE, when the rep issued it
-- `delivery_date` — DATE, when the customer received the goods
-- `delivery_channel` — enum `whatsapp | sms | print | none`; how it reached the customer
+- `type` — enum `sale | transfer`; a sale challan goes to a customer, a transfer challan moves stock between outlets
+- `outlet_id`, `issued_by` — FK
+- `sale_request_id` — FK, nullable; set when `type = sale`
+- `stock_transfer_id` — FK, nullable; set when `type = transfer`
+- `challan_date` — DATE
+- `delivery_date` — DATE, nullable
+- `delivery_channel` — enum `whatsapp | sms | print | none | virtual`; `virtual` is the transfer default — on screen and as a PDF, printed only when someone asks
 - `sent_at`, `sent_to` — timestamptz, text
 - `pdf_attachment_id` — FK
 - `voided_at`, `void_reason`
