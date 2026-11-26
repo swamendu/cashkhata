@@ -115,7 +115,7 @@ export async function handle(store, req, res, url) {
         FROM outlets o JOIN gst_registrations r ON r.id = o.gst_registration_id
         WHERE o.id = ?`, [inv.outlet_id]);
       const customer = inv.customer_id
-        ? await store.get("SELECT name, phone, state_code FROM customers WHERE id = ?", [inv.customer_id])
+        ? await store.get("SELECT name, phone, address, pincode, state_code FROM customers WHERE id = ?", [inv.customer_id])
         : null;
       return send(200, {
         invoice_no: inv.invoice_no, outlet: inv.outlet_id, date: inv.invoice_date, status: inv.status,
@@ -128,7 +128,9 @@ export async function handle(store, req, res, url) {
             ? `${outlet.bank_account_name} · A/c ${outlet.bank_account_no} · IFSC ${outlet.bank_ifsc}`
             : "",
         } : null,
-        buyer: customer ? { name: customer.name, phone: customer.phone } : null,
+        buyer: customer ? { name: customer.name, phone: customer.phone,
+          address: [customer.address, customer.pincode].filter(Boolean).join(" - "),
+          state_code: customer.state_code } : null,
         totals: {
           taxable: rupees(inv.taxable_paise), cgst: rupees(inv.cgst_paise),
           sgst: rupees(inv.sgst_paise), round_off: rupees(inv.round_off_paise),

@@ -29,6 +29,9 @@ export async function billSaleRequest(store, { saleRequestId, payments, billedBy
   if (req.status !== "pending") throw new BillingError(`cannot bill a ${req.status} entry`, 409);
 
   const sku = await store.get("SELECT * FROM skus WHERE id = ?", [req.sku_id]);
+  const unit = req.stock_unit_id
+    ? await store.get("SELECT * FROM stock_units WHERE serial = ?", [req.stock_unit_id])
+    : null;
   if (!sku) throw new BillingError("the product no longer exists", 422);
 
   const outlet = await store.get("SELECT * FROM outlets WHERE id = ?", [req.outlet_id]);
@@ -70,10 +73,17 @@ export async function billSaleRequest(store, { saleRequestId, payments, billedBy
 
     await store.run(`INSERT INTO invoice_lines (id,invoice_no,sl_no,sku_id,description,hsn,qty,uom,
       list_price_paise,discount_paise,discount_bp,rate_incl_tax_paise,taxable_paise,gst_bp,
-      cgst_paise,sgst_paise,amount_paise) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      cgst_paise,sgst_paise,amount_paise,serial) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       [`${invoiceNo}-1`, invoiceNo, 1, sku.id, sku.description, sku.hsn, 1, sku.uom,
        req.price_quoted_paise, line.discountPaise, discountBp, req.price_quoted_paise,
-       line.taxablePaise, sku.gst_bp, line.cgstPaise, line.sgstPaise, line.amountPaise]);
+       line.taxablePaise, sku.gst_bp, line.cgstPaise, line.sgstPaise, line.amountPaise,
+       unit ? unit.serial : null]);
+
+    if (unit) {
+      // the unit leaves the shelf with this bill, and keeps its identity
+      await store.run("UPDATE stock_units SET state = 'sold', invoice_no = ? WHERE serial = ?",
+        [invoiceNo, unit.serial]);
+    }
 
     // adopt what was already taken against the queue entry
     for (const p of prepaid) {

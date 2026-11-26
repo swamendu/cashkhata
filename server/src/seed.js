@@ -43,9 +43,10 @@ export async function loadSeed(store, seedPath) {
     await store.run("UPDATE users SET brand_id = 'BR-OPP' WHERE id = 'U-104'");
 
     for (const c of seed.customers) {
-      await store.run("INSERT INTO customers (id,name,phone,state_code,credit_allowed,credit_limit_paise,credit_terms_days) VALUES (?,?,?,?,?,?,?)",
+      await store.run(`INSERT INTO customers (id,name,phone,state_code,credit_allowed,
+        credit_limit_paise,credit_terms_days,address,pincode) VALUES (?,?,?,?,?,?,?,?,?)`,
         [c.customer, c.name, String(c.phone), String(c.state), c.credit_allowed ? 1 : 0,
-         c.credit_limit, c.credit_terms ?? 0]);
+         c.credit_limit, c.credit_terms ?? 0, "Cuttack", "753001"]);
     }
     for (const s of seed.skus) {
       await store.run("INSERT INTO skus (id,brand_id,description,hsn,mrp_paise,price_paise,cost_paise,gst_bp,uom) VALUES (?,?,?,?,?,?,?,?,?)",
@@ -56,9 +57,17 @@ export async function loadSeed(store, seedPath) {
         [u.serial, u.sku, u.outlet, u.state, u.cost, u.invoice_no || null]);
     }
     for (const q of seed.sale_requests) {
-      await store.run("INSERT INTO sale_requests (id,ref,outlet_id,rep_user_id,rep_brand_id,customer_id,sku_id,price_quoted_paise,payment_intent,status,created_at,invoice_no) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+          // point each queue entry at a real serial, and hold that unit
+      const free = (await store.all(
+        "SELECT serial FROM stock_units WHERE state = 'in_stock' AND sku_id = ? LIMIT 1", [q.sku]))[0];
+      await store.run(`INSERT INTO sale_requests (id,ref,outlet_id,rep_user_id,rep_brand_id,customer_id,
+        sku_id,price_quoted_paise,payment_intent,status,created_at,invoice_no,stock_unit_id)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         [q.ref, q.ref, q.outlet, q.rep, q.rep_brand, q.customer, q.sku, q.price_quoted,
-         q.intent, q.status, seed.business_date, q.invoice_no || null]);
+         q.intent, q.status, seed.business_date, q.invoice_no || null, free ? free.serial : null]);
+      if (free && q.status === "pending") {
+        await store.run("UPDATE stock_units SET state = 'reserved' WHERE serial = ?", [free.serial]);
+      }
     }
     for (const i of seed.invoices) {
       await store.run(`INSERT INTO invoices (id,invoice_no,outlet_id,customer_id,invoice_date,delivery_date,
