@@ -21,14 +21,15 @@ inheriting it.
 
 ## Status
 
-Nothing is built yet. The design is settled; the build is planned in bricks.
+Nothing is built yet. The six design bricks (0.1–0.6) are drafted and awaiting correction;
+the build starts at brick 1.
 
 - [x] 0.1 Entity schema - draft, awaiting correction
 - [x] 0.2 Event catalogue - draft, awaiting correction
 - [x] 0.3 Metric definitions - draft, awaiting correction
 - [x] 0.4 Permission matrix - draft, awaiting correction
 - [x] 0.5 Sync contract - draft, awaiting correction
-- [ ] 0.6 Screen inventory - next
+- [x] 0.6 Screen inventory - draft, awaiting correction
 - [ ] 0.3 Metric definitions
 - [ ] 0.4 Permission matrix
 - [ ] 0.5 Sync contract
@@ -43,6 +44,7 @@ Nothing is built yet. The design is settled; the build is planned in bricks.
 - `docs/metrics.md` - brick 0.3, every number the console shows, defined once
 - `docs/permission-matrix.md` - brick 0.4, every capability and who may use it
 - `docs/sync-contract.md` - brick 0.5, retries, idempotency and the in-flight bill
+- `docs/screens.md` - brick 0.6, every screen and what it must show
 - `docs/system-design.pdf` - the design with three flowcharts
 - `docs/system-design-deck.html` - the design as a slide deck
 
