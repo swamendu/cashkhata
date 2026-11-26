@@ -46,6 +46,8 @@ loads the seed day, and its money maths and reconciliation gates pass in CI.
 - `docs/sync-contract.md` - brick 0.5, retries, idempotency and the in-flight bill
 - `docs/screens.md` - brick 0.6, every screen and what it must show
 - `docs/deploy.md` - Neon + Render, step by step, and how to prove the data persists
+- `docs/apps-script.md` - the zero-account route: run it from a Google account, data in a Sheet
+- `apps-script/` - that build; `Code.gs` is generated from the tested money module
 - `server/` - brick 1, the server skeleton: schema, money maths, API
 - `seed/day1.json` - the synthetic day, in paise
 - `docs/system-design.pdf` - the design with three flowcharts

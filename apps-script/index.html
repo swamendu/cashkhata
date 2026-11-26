@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cashkhata</title>
+<style>
+*{box-sizing:border-box;margin:0}
+:root{--ink:#12161c;--mute:#5c6b7a;--line:#e2e6ea;--accent:#1f4e79;--warn:#a8442a;--bg:#f7f8fa}
+body{font:15px/1.45 Arial,Helvetica,sans-serif;color:var(--ink);background:var(--bg)}
+header{background:var(--accent);color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center}
+header b{font-size:16px}
+header button{background:rgba(255,255,255,.16);border:0;color:#fff;padding:7px 11px;border-radius:6px;font:inherit;font-size:13px}
+main{padding:16px;max-width:520px;margin:0 auto}
+h1{font-size:19px;margin-bottom:4px}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:22px 0 8px}
+p.sub{color:var(--mute);font-size:13px;margin-bottom:18px}
+label{display:block;font-size:12px;color:var(--mute);margin:14px 0 5px}
+input{width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff}
+button.primary{width:100%;padding:13px;margin-top:16px;background:var(--accent);color:#fff;border:0;border-radius:8px;font:inherit;font-weight:700}
+button.ghost{width:100%;padding:11px;margin-top:8px;background:#fff;border:1px solid var(--line);border-radius:8px;font:inherit;color:var(--ink)}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:10px}
+.card .k{font-size:12px;color:var(--mute);text-transform:uppercase}
+.card .v{font-size:22px;font-weight:700;margin-top:3px}
+.card .v.warn{color:var(--warn)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row{display:flex;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid var(--line);font-size:14px}
+.row:last-child{border-bottom:0}
+.row .amt{font-variant-numeric:tabular-nums;font-weight:700}
+.tag{display:inline-block;font-size:11px;padding:2px 7px;border-radius:20px;background:#eef2f6;color:var(--mute)}
+.empty{color:var(--mute);font-size:13px;padding:14px 0}
+footer{padding:20px 16px 28px;text-align:center;color:var(--mute);font-size:11px}
+.err{background:#fdf0ed;border:1px solid #f3cfc6;color:var(--warn);padding:10px;border-radius:8px;font-size:13px;margin-top:12px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+var BUILD = '<?= version ?>';
+var app = document.getElementById('app');
+var state = { token: localStorage.getItem('ck_token'), view: 'home', ref: null, payments: [], invoice: null, error: '' };
+
+function call(kind, payload) {
+  return new Promise(function (resolve, reject) {
+    google.script.run
+      .withSuccessHandler(function (json) { resolve(JSON.parse(json)); })
+      .withFailureHandler(function (e) { reject(new Error(e.message)); })
+      .call(kind, payload || {}, state.token || '');
+  });
+}
+
+function money(s) {
+  var parts = String(s).split('.');
+  var int = parts[0], dec = parts[1];
+  var last3 = int.slice(-3), rest = int.slice(0, -3);
+  var grouped = rest ? rest.replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' + last3 : last3;
+  return '₹' + grouped + (dec ? '.' + dec : '');
+}
+function esc(s) {
+  return String(s === undefined || s === null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function shell(title, user, inner) {
+  app.innerHTML = '<header><b>cashkhata</b>' +
+    (user ? '<button id="out">' + esc(user.name) + '</button>' : '') + '</header>' +
+    '<main>' + inner + '</main><footer>build ' + BUILD + '</footer>';
+  var out = document.getElementById('out');
+  if (out) out.onclick = function () { localStorage.clear(); state.token = null; state.view = 'home'; render(); };
+}
+function login(msg) {
+  shell('Sign in', null,
+    '<h1>Sign in</h1><p class="sub">Your role decides where you land.</p>' +
+    '<label>Phone number</label><input id="phone" inputmode="numeric" placeholder="9000030001">' +
+    '<button class="primary" id="go">Continue</button>' +
+    (msg ? '<div class="err">' + esc(msg) + '</div>' : '') +
+    '<h2>Demo users</h2>' +
+    '<button class="ghost" data-p="9000000001">Owner · 9000000001</button>' +
+    '<button class="ghost" data-p="9000030001">Outlet manager · 9000030001</button>' +
+    '<p class="sub" style="margin-top:18px">No password in this build.</p>');
+  function submit(phone) {
+    call('login', { phone: phone }).then(function (r) {
+      if (r.error) return login(r.error);
+      state.token = r.token;
+      localStorage.setItem('ck_token', r.token);
+      state.view = 'home';
+      render();
+    }).catch(function (e) { login(e.message); });
+  }
+  document.getElementById('go').onclick = function () { submit(document.getElementById('phone').value); };
+  Array.prototype.forEach.call(document.querySelectorAll('[data-p]'), function (b) {
+    b.onclick = function () { submit(b.getAttribute('data-p')); };
+  });
+}
+
+function render() {
+  if (!state.token) return login('');
+  call('me').then(function (me) {
+    if (me.error) { localStorage.clear(); state.token = null; return login('Your session ended. Sign in again.'); }
+    if (me.role === 'owner') return renderOwner(me);
+    return renderCounter(me);
+  }).catch(function (e) { login(e.message); });
+}
+
+function renderOwner(me) {
+  call('dashboard').then(function (d) {
+    shell('Dashboard', me,
+      '<h1>The chain <span class="tag">owner</span></h1>' +
+      '<p class="sub">Invoiced sales.</p>' +
+      '<div class="grid">' +
+      '<div class="card"><div class="k">Invoices</div><div class="v">' + d.invoices + '</div></div>' +
+      '<div class="card"><div class="k">Gross</div><div class="v">' + money(d.gross) + '</div></div>' +
+      '<div class="card"><div class="k">Taxable</div><div class="v">' + money(d.taxable) + '</div></div>' +
+      '<div class="card"><div class="k">Cash held</div><div class="v warn">' + money(d.cash_holding) + '</div></div>' +
+      '</div><h2>Exceptions</h2><div class="card">' +
+      '<div class="row"><span>Queue entries pending</span><span class="amt">' + d.queue_pending + '</span></div>' +
+      '</div>');
+  });
+}
+
+function renderCounter(me) {
+  if (state.view === 'bill') return renderBill(me);
+  if (state.view === 'invoice') return renderInvoice(me);
+  call('queue').then(function (rows) {
+    shell('Queue', me,
+      '<h1>The queue <span class="tag">outlet manager</span></h1>' +
+      '<p class="sub">Oldest first. Tap an entry to bill it.</p>' +
+      (rows.length ? rows.map(function (r) {
+        return '<div class="card" data-ref="' + esc(r.ref) + '">' +
+          '<div class="row"><span><b>' + esc(r.customer) + '</b><br><span class="sub" style="margin:0">' + esc(r.phone) + '</span></span><span class="amt">' + money(r.price_quoted) + '</span></div>' +
+          '<div class="row"><span>' + esc(r.product) + '</span><span class="tag">' + esc(r.outlet) + '</span></div>' +
+          '<div class="row"><span class="tag">' + esc(r.ref) + '</span><span class="tag">' + esc(r.rep) + '</span></div>' +
+          '</div>';
+      }).join('') : '<div class="empty">No pending entries.</div>'));
+    Array.prototype.forEach.call(document.querySelectorAll('[data-ref]'), function (el) {
+      el.onclick = function () {
+        state.ref = rows.filter(function (x) { return x.ref === el.getAttribute('data-ref'); })[0];
+        state.payments = []; state.error = ''; state.view = 'bill'; render();
+      };
+    });
+  });
+}
+
+function renderBill(me) {
+  var r = state.ref;
+  var already = Math.round(Number(r.paid) * 100);
+  var paid = state.payments.reduce(function (a, p) { return a + p.amount_paise; }, 0);
+  var due = Math.round(Number(r.price_quoted) * 100) - already - paid;
+  shell('Bill', me,
+    '<h1>Bill this sale <span class="tag">' + esc(r.outlet) + '</span></h1>' +
+    '<p class="sub">Show this to the customer before you take money.</p>' +
+    '<div class="card">' +
+    '<div class="row"><span><b>' + esc(r.customer) + '</b><br><span class="sub" style="margin:0">' + esc(r.phone) + '</span></span></div>' +
+    '<div class="row"><span>' + esc(r.product) + '</span></div>' +
+    '<div class="row"><span>Quoted</span><span class="amt">' + money(r.price_quoted) + '</span></div>' +
+    (already > 0 ? '<div class="row"><span>Already paid at capture</span><span class="amt">' + money((already / 100).toFixed(2)) + '</span></div>' : '') +
+    '<div class="row"><span class="tag">' + esc(r.ref) + '</span></div></div>' +
+    '<h2>Payment</h2><div class="row"><span><b>Due</b></span><span class="amt">' + money((due / 100).toFixed(2)) + '</span></div>' +
+    (due > 0 ? '<button class="primary" id="cash">Take ' + money((due / 100).toFixed(2)) + ' in cash</button>' +
+      '<button class="ghost" id="upi">Take ' + money((due / 100).toFixed(2)) + ' by UPI</button>' : '') +
+    (due === 0 ? '<button class="primary" id="issue">Issue invoice</button>' : '') +
+    '<button class="ghost" id="back">Back to the queue</button>' +
+    (state.error ? '<div class="err">' + esc(state.error) + '</div>' : ''));
+  function take(mode) { state.payments.push({ mode: mode, amount_paise: due }); render(); }
+  var c = document.getElementById('cash'); if (c) c.onclick = function () { take('cash'); };
+  var u = document.getElementById('upi'); if (u) u.onclick = function () { take('upi'); };
+  document.getElementById('back').onclick = function () { state.view = 'home'; state.payments = []; render(); };
+  var i = document.getElementById('issue');
+  if (i) i.onclick = function () {
+    i.disabled = true;
+    call('bill', { sale_request_id: r.ref, payments: state.payments, request_id: 'bill-' + r.ref + '-' + Date.now() })
+      .then(function (out) {
+        if (out.error) { state.error = out.error; render(); return; }
+        state.invoice = out.invoice_no; state.view = 'invoice'; state.payments = []; render();
+      });
+  };
+}
+
+function renderInvoice(me) {
+  call('invoice', { invoice_no: state.invoice }).then(function (inv) {
+    shell('Invoice', me,
+      '<h1>Invoice issued</h1><p class="sub">Original for recipient.</p><div class="card">' +
+      '<div class="row"><span>Number</span><span class="amt">' + esc(inv.invoice_no) + '</span></div>' +
+      '<div class="row"><span>Date</span><span>' + esc(inv.date) + '</span></div>' +
+      inv.lines.map(function (l) {
+        return '<div class="row"><span>' + esc(l.description) + '</span><span class="amt">' + money(l.amount) + '</span></div>';
+      }).join('') +
+      '<div class="row"><span>Taxable</span><span>' + money(inv.totals.taxable) + '</span></div>' +
+      '<div class="row"><span>CGST</span><span>' + money(inv.totals.cgst) + '</span></div>' +
+      '<div class="row"><span>SGST</span><span>' + money(inv.totals.sgst) + '</span></div>' +
+      '<div class="row"><span><b>Total</b></span><span class="amt">' + money(inv.totals.total) + '</span></div></div>' +
+      '<button class="ghost" id="again">Back to the queue</button>');
+    document.getElementById('again').onclick = function () { state.view = 'home'; state.invoice = null; render(); };
+  });
+}
+
+render();
+</script>
+</body>
+</html>
