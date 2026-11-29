@@ -53,16 +53,51 @@ jobs:
           powercfg /change standby-timeout-ac 0 2>$null
           exit 0
 
+      # This step explains itself on the run page: where the exe was looked for, whether the
+      # build produced one, whether the process survived, and the tail of Electron's own log.
+      # Run #2 failed here in under 25s without saying why; that must not happen twice.
       - name: Launch CashKhata and photograph the screen
         shell: powershell
         run: |
+          $ErrorActionPreference = 'Continue'
+          $diag = @('## Launch diagnostics', '')
+
           $exe = Join-Path $PWD "dist\win-unpacked\CashKhata.exe"
-          if (-not (Test-Path $exe)) { Write-Error "The exe was not built"; exit 1 }
+          if (-not (Test-Path $exe)) {
+            $found = Get-ChildItem -Path . -Recurse -Filter CashKhata.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($found) { $exe = $found.FullName }
+          }
+          $diag += "- working directory: ``$PWD``"
+          $diag += "- exe path: ``$exe``"
+          $diag += "- exe exists: **$(Test-Path $exe)**"
+
+          if (Test-Path "dist") {
+            $diag += "- dist/ holds: " + ((Get-ChildItem "dist" -Name) -join ', ')
+          } else {
+            $diag += "- **there is no dist/ folder — the build wrote nothing**"
+          }
+          if (Test-Path "dist\win-unpacked") {
+            $diag += "- win-unpacked/ holds: " + ((Get-ChildItem "dist\win-unpacked" -Name | Select-Object -First 10) -join ', ')
+          }
+
+          if (-not (Test-Path $exe)) {
+            $diag += ''
+            $diag += '**The build produced no exe, so nothing could be launched.**'
+            $diag | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+            Write-Error "No CashKhata.exe found under $PWD"
+            exit 1
+          }
 
           New-Item -ItemType Directory -Force -Path shots | Out-Null
-          $p = Start-Process -FilePath $exe -PassThru
-          Start-Sleep -Seconds 25          # the app unpacks, then the window paints
+          $p = Start-Process -FilePath $exe -ArgumentList '--enable-logging' -PassThru
+          Start-Sleep -Seconds 25
+          $p.Refresh()
+          $exited = $p.HasExited
+          $diag += "- process id: $($p.Id)"
+          $diag += "- still running after 25s: **$(-not $exited)**"
+          if ($exited) { $diag += "- exit code: $($p.ExitCode)" }
 
+          # the picture is taken whether or not the process survived — a black screen is evidence too
           Add-Type -AssemblyName System.Windows.Forms
           Add-Type -AssemblyName System.Drawing
           $s = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
@@ -70,12 +105,26 @@ jobs:
           $g = [System.Drawing.Graphics]::FromImage($b)
           $g.CopyFromScreen($s.Location, [System.Drawing.Point]::Empty, $s.Size)
           $g.Dispose()
-          $b.Save((Join-Path $PWD "shots\cashkhata.png"))
+          $shot = Join-Path $PWD "shots\cashkhata.png"
+          $b.Save($shot)
           $b.Dispose()
+          $diag += "- screenshot: $(Test-Path $shot), $([math]::Round((Get-Item $shot -ErrorAction SilentlyContinue).Length / 1KB, 1)) KB"
 
-          $p.Refresh()
-          if ($p.HasExited) {
-            Write-Error "CashKhata exited on its own with code $($p.ExitCode) — read the screenshot."
+          $log = Join-Path $env:APPDATA "CashKhata\chrome_debug.log"
+          if (Test-Path $log) {
+            $diag += ''
+            $diag += 'Last 30 lines of Electron log:'
+            $diag += '```'
+            $diag += (Get-Content $log -Tail 30)
+            $diag += '```'
+          } else {
+            $diag += "- no Electron log at ``$log``"
+          }
+
+          $diag | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+
+          if ($exited) {
+            Write-Error "CashKhata exited on its own with code $($p.ExitCode) — the summary above says why."
             exit 1
           }
           Write-Host "CashKhata is running, process $($p.Id)"
