@@ -41,13 +41,16 @@ jobs:
       - name: Build the app
         run: npx electron-builder --win --dir
 
+      # Cosmetic only: a locked screen would spoil the screenshot, never the test.
+      # Every line is non-fatal — "video-timeout-ac" is not a powercfg setting and took the
+      # first run down with exit code 1 after the tests and the build had already passed.
       - name: Keep the desktop awake
         shell: powershell
         run: |
-          Set-ItemProperty -Path "HKCU:\Control Panel\Desktop" -Name ScreenSaveActive -Value 0
-          powercfg /change standby-timeout-ac 0
-          powercfg /change monitor-timeout-ac 0
-          powercfg /change video-timeout-ac 0
+          try { Set-ItemProperty -Path "HKCU:\Control Panel\Desktop" -Name ScreenSaveActive -Value 0 } catch { }
+          powercfg /change monitor-timeout-ac 0 2>$null
+          powercfg /change standby-timeout-ac 0 2>$null
+          exit 0
 
       - name: Launch CashKhata and photograph the screen
         shell: powershell
