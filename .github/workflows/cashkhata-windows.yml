@@ -16,7 +16,8 @@ on:
   workflow_dispatch:
 
 jobs:
-  windows:
+  desktop-windows:
+    name: CashKhata desktop on Windows
     runs-on: windows-latest
     timeout-minutes: 25
     defaults:
@@ -87,9 +88,30 @@ jobs:
           $dir = Join-Path $env:APPDATA "CashKhata"
           if (Test-Path $dir) { Copy-Item -Recurse $dir "shots\appdata" -ErrorAction SilentlyContinue }
 
+      # A written summary on the run page. The screenshot is an artifact (a download); this
+      # is the part you can read on a phone.
+      - name: Write the run summary
+        if: always()
+        shell: powershell
+        run: |
+          $png = Join-Path $PWD "shots\cashkhata.png"
+          $lines = @("## CashKhata desktop — Windows run", "")
+          if (Test-Path $png) {
+            $size = [math]::Round((Get-Item $png).Length / 1KB, 1)
+            $lines += "- Screenshot captured: **$size KB** (``shots/cashkhata.png``)"
+            $lines += "- Open it from **Artifacts → cashkhata-desktop-screenshot** at the bottom of this page."
+          } else {
+            $lines += "- **No screenshot was captured.** The launch step did not reach the capture."
+          }
+          $shots = Get-ChildItem shots -Recurse -ErrorAction SilentlyContinue
+          if ($shots) { $lines += ""; $lines += "Files uploaded:"; foreach ($f in $shots) { $lines += "- ``$($f.FullName.Substring($PWD.Path.Length + 1))``" } }
+          $lines | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+          exit 0
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: cashkhata-desktop-screenshot
           path: desktop/shots/
           retention-days: 14
+          if-no-files-found: error
