@@ -1,0 +1,92 @@
+# CashKhata Desktop — run the Windows app on a real Windows machine, in CI.
+#
+# This job builds and launches the standalone desktop till that lives in `desktop/`.
+# GitHub's windows-latest runner is a Windows Server VM with a graphical session, so the exe
+# runs there directly — no emulator, and no Wine to fight (Wine is only needed when building
+# a Windows target from Linux).
+
+name: cashkhata desktop — windows smoke
+
+on:
+  push:
+    branches: [main]
+    paths: ['desktop/**', '.github/workflows/cashkhata-windows.yml']
+  pull_request:
+    paths: ['desktop/**', '.github/workflows/cashkhata-windows.yml']
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: desktop
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install
+        run: npm install --no-audit --no-fund
+
+      # 340 assertions, no GUI needed. This alone proves the accounting core runs on Windows.
+      - name: Accounting core on Windows
+        run: npm test
+
+      # On Windows there is no Wine to fight, so the exe is built natively.
+      - name: Build the app
+        run: npx electron-builder --win --dir
+
+      - name: Keep the desktop awake
+        shell: powershell
+        run: |
+          Set-ItemProperty -Path "HKCU:\Control Panel\Desktop" -Name ScreenSaveActive -Value 0
+          powercfg /change standby-timeout-ac 0
+          powercfg /change monitor-timeout-ac 0
+          powercfg /change video-timeout-ac 0
+
+      - name: Launch CashKhata and photograph the screen
+        shell: powershell
+        run: |
+          $exe = Join-Path $PWD "dist\win-unpacked\CashKhata.exe"
+          if (-not (Test-Path $exe)) { Write-Error "The exe was not built"; exit 1 }
+
+          New-Item -ItemType Directory -Force -Path shots | Out-Null
+          $p = Start-Process -FilePath $exe -PassThru
+          Start-Sleep -Seconds 25          # the app unpacks, then the window paints
+
+          Add-Type -AssemblyName System.Windows.Forms
+          Add-Type -AssemblyName System.Drawing
+          $s = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $b = New-Object System.Drawing.Bitmap($s.Width, $s.Height)
+          $g = [System.Drawing.Graphics]::FromImage($b)
+          $g.CopyFromScreen($s.Location, [System.Drawing.Point]::Empty, $s.Size)
+          $g.Dispose()
+          $b.Save((Join-Path $PWD "shots\cashkhata.png"))
+          $b.Dispose()
+
+          $p.Refresh()
+          if ($p.HasExited) {
+            Write-Error "CashKhata exited on its own with code $($p.ExitCode) — read the screenshot."
+            exit 1
+          }
+          Write-Host "CashKhata is running, process $($p.Id)"
+          Stop-Process -Id $p.Id -Force
+
+      - name: Capture whatever the app wrote to APPDATA
+        if: always()
+        shell: powershell
+        run: |
+          $dir = Join-Path $env:APPDATA "CashKhata"
+          if (Test-Path $dir) { Copy-Item -Recurse $dir "shots\appdata" -ErrorAction SilentlyContinue }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cashkhata-desktop-screenshot
+          path: desktop/shots/
+          retention-days: 14
