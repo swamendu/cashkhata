@@ -8,6 +8,7 @@ const compliance = require('./compliance');
 const phase2 = require('./phase2');
 const phase3 = require('./phase3');
 const phase5 = require('./phase5');
+const vault = require('./vault');
 
 const GSTIN_RE = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 
@@ -30,9 +31,14 @@ function fyBounds(dateStr) {
 }
 
 class Store {
-  constructor(dbFile, wasmFile) {
+  constructor(dbFile, wasmFile, opts = {}) {
     this.dbFile = dbFile;
     this.wasmFile = wasmFile;
+    // A 32-byte key seals the file at rest. Without one the file stays plain SQLite, which is
+    // what the test suite and any scripted tooling expect.
+    this.key = opts.key || null;
+    this.encryptedOnDisk = false;
+    this.integrity = null;
     this.db = null;
     this.dirty = false;
   }
@@ -43,7 +49,20 @@ class Store {
     const locateFile = () => this.wasmFile;
     const SQL = await initSqlJs({ locateFile });
     if (fs.existsSync(this.dbFile)) {
-      this.db = new SQL.Database(fs.readFileSync(this.dbFile));
+      const raw = fs.readFileSync(this.dbFile);
+      if (vault.isEncrypted(raw)) {
+        if (!this.key) {
+          throw new Error('This database is encrypted, but no key was found on this machine. '
+            + 'The key file lives next to the database and is tied to your Windows account.');
+        }
+        this.db = new SQL.Database(vault.decryptBuffer(raw, this.key));
+        this.encryptedOnDisk = true;
+      } else if (vault.isPlainSqlite(raw)) {
+        // a database from before encryption: it is sealed on the next save
+        this.db = new SQL.Database(raw);
+      } else {
+        throw new Error('The database file is neither a CashKhata database nor a SQLite file.');
+      }
     } else {
       fs.mkdirSync(path.dirname(this.dbFile), { recursive: true });
       this.db = new SQL.Database();
@@ -51,6 +70,7 @@ class Store {
     this.db.run(SCHEMA);
     this.migrate();
     this.seed();
+    this.integrity = this.integrityCheck();
     this.persist();
     return this;
   }
@@ -131,12 +151,60 @@ class Store {
     add('vouchers', 'outlet_code', 'TEXT');
   }
 
+  // Write the whole file atomically, and make the write durable: fsync the bytes, rename, then
+  // fsync the directory so the rename itself survives a power cut. Without this the operating
+  // system could still be holding the last few seconds of work in its cache when the lights go out.
   persist() {
-    const data = this.db.export();
+    const data = Buffer.from(this.db.export());
+    const sealed = this.key ? vault.encryptBuffer(data, this.key) : data;
+    fs.mkdirSync(path.dirname(this.dbFile), { recursive: true });
     const tmp = this.dbFile + '.tmp';
-    fs.writeFileSync(tmp, Buffer.from(data));
+    const fd = fs.openSync(tmp, 'w');
+    try {
+      fs.writeSync(fd, sealed);
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
     fs.renameSync(tmp, this.dbFile);
+    try {
+      const dirFd = fs.openSync(path.dirname(this.dbFile), 'r');
+      try { fs.fsyncSync(dirFd); } finally { fs.closeSync(dirFd); }
+    } catch (e) {
+      // directory fsync is not permitted on every platform; the rename is still atomic
+    }
+    this.encryptedOnDisk = !!this.key;
     this.dirty = false;
+  }
+
+  // SQLite's own opinion of the file. 'ok' or a list of problems.
+  integrityCheck() {
+    try {
+      const row = this.one('PRAGMA integrity_check');
+      return row ? (row.integrity_check || 'unknown') : 'unknown';
+    } catch (e) {
+      return `error: ${e.message}`;
+    }
+  }
+
+  // One dated copy per day, keeping the last `keep`. A single backup that gets overwritten by a
+  // bad state is the classic way a shop loses a month of books.
+  snapshot(dir, keep = 7) {
+    const target = dir || path.dirname(this.dbFile);
+    fs.mkdirSync(target, { recursive: true });
+    this.persist();
+    const stamp = new Date().toISOString().slice(0, 10);
+    const ext = this.key ? 'ckdb.enc' : 'ckdb';
+    const dest = path.join(target, `cashkhata-${stamp}.${ext}`);
+    fs.copyFileSync(this.dbFile, dest);
+    const all = fs.readdirSync(target)
+      .filter((f) => /^cashkhata-\d{4}-\d{2}-\d{2}\.(ckdb|ckdb\.enc)$/.test(f))
+      .sort();
+    const extra = all.slice(0, Math.max(0, all.length - keep));
+    for (const f of extra) {
+      try { fs.unlinkSync(path.join(target, f)); } catch (e) { /* keep going */ }
+    }
+    return { path: dest, kept: all.length - extra.length, removed: extra };
   }
 
   // ---------- query helpers ----------

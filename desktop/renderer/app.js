@@ -1763,7 +1763,18 @@ VIEWS.settings = async () => {
       <div class="card-pad" style="display:flex;gap:10px;flex-wrap:wrap">
         <button class="btn" id="d-backup">Backup data</button>
         <button class="btn" id="d-restore">Restore backup</button>
+        <button class="btn" id="d-snapshot">Save a dated snapshot</button>
         <button class="btn" id="d-folder">Open data folder</button>
+      </div>
+      <div class="card-pad" style="padding-top:0">
+        ${(() => {
+          const e = S.meta.encryption || {};
+          const label = !e.at_rest ? '<span style="color:var(--red)"><b>Not encrypted</b> — anyone with the file can read it</span>'
+            : e.key_source === 'keychain' ? '<span style="color:var(--green)"><b>Encrypted</b> — key held in the Windows keychain</span>'
+            : '<span style="color:#a86610"><b>Encrypted</b> — but the key sits in a file beside the database</span>';
+          return `<div class="hint" style="margin-bottom:4px">Data at rest: ${label}</div>
+            <div class="hint">Integrity check on open: <b>${esc(e.integrity || 'not run')}</b></div>`;
+        })()}
       </div>
       <div class="card-pad hint" style="padding-top:0">Database: ${esc(S.meta.db_path)} · CashKhata ${esc(S.meta.version)}</div>
     </div>`;
@@ -1798,6 +1809,10 @@ VIEWS.settings = async () => {
 
   $('#d-backup').onclick = backupDialog;
   $('#d-restore').onclick = () => restoreDialog(null);
+  $('#d-snapshot').onclick = async () => {
+    try { const r = await window.ck.snapshot(); toast(`Snapshot saved: ${r.path.split(/[\\/]/).pop()} (${r.kept} kept)`, 'ok'); }
+    catch (e) { fail(e); }
+  };
   $('#d-folder').onclick = () => window.ck.openFolder();
 };
 

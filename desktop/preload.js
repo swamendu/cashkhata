@@ -88,6 +88,7 @@ contextBridge.exposeInMainWorld('ck', {
     limits: () => invoke('compliance:limits')
   },
   backup: (p) => invoke('data:backup', p),
+  snapshot: () => invoke('data:snapshot'),
   restore: (p) => invoke('data:restore', p),
   outlet: {
     list: () => invoke('outlet:list'),

@@ -1,6 +1,6 @@
 {
   "name": "cashkhata",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "CashKhata - offline GST billing and accounting for Indian small business",
   "author": "CashKhata",
   "main": "main.js",
@@ -58,6 +58,6 @@
     ]
   },
   "scripts": {
-    "test": "node test/money.test.js && node test/test.js && node test/v2.test.js && node test/compliance.test.js && node test/phase2.test.js && node test/phase3.test.js && node test/invoice.test.js && node test/phase5.test.js"
+    "test": "node test/money.test.js && node test/test.js && node test/v2.test.js && node test/compliance.test.js && node test/phase2.test.js && node test/phase3.test.js && node test/invoice.test.js && node test/phase5.test.js && node test/vault.test.js"
   }
 }

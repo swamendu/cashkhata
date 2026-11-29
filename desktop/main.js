@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, ipcMain, dialog, shell, Menu, clipboard } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu, clipboard, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -10,6 +10,7 @@ const compliance = require('./src/compliance');
 const phase2 = require('./src/phase2');
 const phase3 = require('./src/phase3');
 const phase5 = require('./src/phase5');
+const vault = require('./src/vault');
 
 let win = null;
 let store = null;
@@ -23,8 +24,37 @@ function wasmPath() {
   return path.join(__dirname, 'node_modules', 'sql.js', 'dist', 'sql-wasm.wasm');
 }
 
+// The database is sealed with a 32-byte key. Where that key lives decides how much the sealing
+// is worth, so the app records which it got and says so in Settings.
+let keyState = { key: null, source: 'none' };
+
+function keyPath() { return path.join(dataDir(), 'vault.key'); }
+
+function loadOrCreateKey() {
+  let chain = false;
+  try { chain = safeStorage.isEncryptionAvailable(); } catch (e) { chain = false; }
+  const p = keyPath();
+
+  if (fs.existsSync(p)) {
+    const raw = fs.readFileSync(p);
+    if (chain) {
+      try { return { key: vault.keyFromString(safeStorage.decryptString(raw)), source: 'keychain' }; }
+      catch (e) { /* written before the keychain was available; fall through */ }
+    }
+    try { return { key: vault.keyFromString(raw.toString('utf8')), source: chain ? 'keychain' : 'file' }; }
+    catch (e) { return { key: null, source: 'none' }; }
+  }
+
+  const key = vault.generateKey();
+  fs.mkdirSync(dataDir(), { recursive: true });
+  if (chain) fs.writeFileSync(p, safeStorage.encryptString(key.toString('base64')), { mode: 0o600 });
+  else fs.writeFileSync(p, key.toString('base64'), { mode: 0o600 });
+  return { key, source: chain ? 'keychain' : 'file' };
+}
+
 async function boot() {
-  store = await new Store(dbFile(), wasmPath()).init();
+  keyState = loadOrCreateKey();
+  store = await new Store(dbFile(), wasmPath(), { key: keyState.key }).init();
   reports = new Reports(store);
 }
 
@@ -80,7 +110,12 @@ ipcMain.handle('app:info', wrap(async () => ({
   states: STATES,
   groups: GROUPS,
   vtypes: VTYPES,
-  company: store.getCompany()
+  company: store.getCompany(),
+  encryption: {
+    at_rest: store.encryptedOnDisk,
+    key_source: keyState.source,          // keychain | file | none
+    integrity: store.integrity
+  }
 })));
 
 ipcMain.handle('company:get', wrap(async () => store.getCompany()));
@@ -250,13 +285,15 @@ ipcMain.handle('data:backup', wrap(async (p) => {
   });
   if (canceled || !filePath) return { saved: false };
   store.persist();
+  // A backup sealed with this machine's key is worthless on another machine, so the copy is
+  // always written as plain bytes and then protected by the password the user chose.
+  const plain = Buffer.from(store.db.export());
   if (password) {
-    const data = fs.readFileSync(dbFile());
-    fs.writeFileSync(filePath, encryptBytes(data, password));
+    fs.writeFileSync(filePath, encryptBytes(plain, password));
     store.audit('backup', 'data', null, 'encrypted backup');
     store.persist();
   } else {
-    fs.copyFileSync(dbFile(), filePath);
+    fs.writeFileSync(filePath, plain);
   }
   return { saved: true, path: filePath, encrypted: !!password };
 }));
@@ -271,7 +308,12 @@ ipcMain.handle('data:restore', wrap(async (p) => {
     if (canceled || !filePaths.length) return { restored: false };
     file = filePaths[0];
   }
-  const raw = fs.readFileSync(file);
+  let raw = fs.readFileSync(file);
+  // a copy of the live database, sealed with this machine's key
+  if (vault.isEncrypted(raw)) {
+    if (!keyState.key) throw new Error('This is a copy of an encrypted database and the key for it is not on this machine.');
+    raw = vault.decryptBuffer(raw, keyState.key);
+  }
   if (isEncryptedBackup(raw)) {
     if (!p || !p.password) return { restored: false, needs_password: true, path: file };
     let plain;
@@ -292,6 +334,13 @@ ipcMain.handle('data:restore', wrap(async (p) => {
   return { restored: true, safety_copy: safety };
 }));
 
+ipcMain.handle('data:snapshot', wrap(async () => {
+  const r = store.snapshot(dataDir(), 7);
+  store.audit('snapshot', 'data', null, `dated snapshot ${path.basename(r.path)}`);
+  store.persist();
+  return r;
+}));
+
 ipcMain.handle('data:openfolder', wrap(async () => { shell.openPath(dataDir()); return true; }));
 
 ipcMain.handle('clipboard:write', wrap(async (p) => { clipboard.writeText(String(p.text || '')); return true; }));
@@ -299,7 +348,14 @@ ipcMain.handle('clipboard:write', wrap(async (p) => { clipboard.writeText(String
 // ---------- start ----------
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(menu);
-  await boot();
+  try {
+    await boot();
+  } catch (err) {
+    dialog.showErrorBox('CashKhata cannot open its database',
+      `${err && err.message ? err.message : err}\n\nThe database is at:\n${dbFile()}`);
+    app.quit();
+    return;
+  }
   createWindow();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });

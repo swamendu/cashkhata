@@ -1,8 +1,8 @@
-# CashKhata 1.6.0
+# CashKhata 1.7.0
 
 Offline GST billing and accounting for Indian small business — Windows desktop.
 
-**CashKhata-1.6.0-windows-x64.exe** — portable, single file, no installer, no admin rights.
+**CashKhata-1.7.0-windows-x64.exe** — portable, single file, no installer, no admin rights.
 
 Version 1.1 ports the money and stock logic from **PenKhata** (the Android till in `swamendu/penkhata`).
 Version 1.2 implements **Phase 1 and Phase 4** of the PenKhata implementation plan — the compliance
@@ -208,6 +208,49 @@ the plan is explicit that the phase exists for that one failure. CashKhata still
 is in place is everything underneath a sync, so the day a second device is real, the identities and
 the movement ledger are already there.
 
+## Storage, encryption and scale (v1.7)
+
+### The file is sealed
+
+The database is written as an AES-256-GCM container (`CKV1`), not plain SQLite. The key is 32 bytes,
+generated on first run and held in the **Windows keychain** through Electron's `safeStorage` — which
+means DPAPI, tied to the Windows account. Copy the `.db` to another machine and it opens as noise.
+
+This costs nothing extra because of how the app already works: sql.js holds the whole database in
+memory while it runs, so sealing the file on disk is a read-decrypt and a write-encrypt around what
+was already happening. **Plaintext never touches the disk.**
+
+What it protects: a stolen laptop, a copied backup, a synced folder, a repair shop. That is the real
+exposure — customer names, phone numbers, PAN and GSTIN sitting in a file anyone can open in Notepad.
+What it does **not** protect: a running app whose memory is already readable, and it is not a
+replacement for SQLCipher, which encrypts inside the engine page by page.
+
+If the OS keychain is unavailable, the key falls back to a file beside the database — still
+encrypted, but weaker — and **Settings says so in amber** rather than pretending. A database that
+cannot be opened says why, in a dialog, instead of vanishing.
+
+### The rest of the durability kit
+
+| | |
+|---|---|
+| **fsync** | bytes flushed, rename, then the directory fsynced — the last save survives a power cut |
+| **Integrity on open** | `PRAGMA integrity_check`, reported in Settings |
+| **Dated snapshots** | `Save a dated snapshot` keeps seven days; the oldest is pruned |
+| **Portable backups** | a backup is exported as plain bytes and then sealed with *your* password, never with the machine key — a backup that only opens on the machine that made it is not a backup |
+
+### Why the driver did not change
+
+`sql.js` re-exports the whole database on every write. Measured on this build: **~5 KB per bill**
+including its lines, ledger entries, stock movements and audit rows, which is **350 MB a year at 200
+bills a day** and a save that grows from 47 ms to 98 ms between a fresh file and 4,000 bills. At GB
+scale that becomes seconds per bill, and WebAssembly is 32-bit, so there is a hard wall around 2–3 GB.
+
+`better-sqlite3` (native, on-disk pages, WAL, and SQLCipher on top) is the fix, and it is the next
+step — but it is a native module that cannot be compiled or packaged from the Linux sandbox this
+build was produced in, and shipping an unverified storage engine is exactly the risk to avoid. It
+belongs in the Windows CI job, which now builds natively and can prove it. The storage layer is
+already isolated in `Store`, so the swap touches one class, not the app.
+
 ### Not built yet
 
 Nothing in the plan. What remains is not a phase: no e-invoice/e-way bill (needs a GSP account), no
@@ -263,11 +306,11 @@ not in this build:
 
 ## Rebuilding
 
-Source is in `CashKhata-1.6.0-source.zip`. Node 20+.
+Source is in `CashKhata-1.7.0-source.zip`. Node 20+.
 
 ```
 npm install
-npm test                                              # 340 assertions across eight suites
+npm test                                              # 375 assertions across nine suites
 npx electron-builder --win --dir                      # unpacked app in dist/win-unpacked
 npx electron-builder --win --prepackaged dist/win-unpacked --config.compression=normal
 ```
@@ -286,6 +329,10 @@ test/test.js          40   v1 accounting core: GST split, numbering, ledger bala
 test/v2.test.js       44   inclusive pricing, divisor vs percent discount, bill discount, exchange,
                            payment split, outlet numbering, stock valuation, FIFO ageing,
                            and the upgrade path from a v1 database
+test/vault.test.js    35   encryption at rest: roundtrip, wrong key refused, tamper refused, no
+                           customer name or PAN readable in the raw file, reopen with and without
+                           the key, a legacy plaintext database becoming encrypted, snapshot
+                           rotation, fsync path
 test/phase5.test.js   49   the rewrite: uuidv7 shape and order, identity backfill, a purchase
                            posting one movement with its cost, two sales of three from six ending at
                            zero, a cancellation reversing instead of erasing, the ledger agreeing
@@ -316,7 +363,7 @@ test/compliance.test.js 44 Phase 1 and Phase 4, using the tests the plan itself 
                            mis-key can still be cancelled
 ```
 
-All 340 pass. `npm test` runs all eight.
+All 375 pass. `npm test` runs all nine.
 
 Money is integer paise throughout. The renderer and the main process load the **same** `src/money.js`,
 so the preview on screen and the number saved to the database cannot disagree.
