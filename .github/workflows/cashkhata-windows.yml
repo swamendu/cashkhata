@@ -53,107 +53,84 @@ jobs:
           powercfg /change standby-timeout-ac 0 2>$null
           exit 0
 
-      # This step explains itself on the run page: where the exe was looked for, whether the
-      # build produced one, whether the process survived, and the tail of Electron's own log.
-      # Run #2 failed here in under 25s without saying why; that must not happen twice.
+      # The launch is allowed to fail without taking the evidence with it. It writes what it saw
+      # to shots/launch.txt, always takes the picture, and a later step decides whether the job
+      # passes — after the artifacts are safely uploaded.
       - name: Launch CashKhata and photograph the screen
+        continue-on-error: true
         shell: powershell
         run: |
           $ErrorActionPreference = 'Continue'
-          $diag = @('## Launch diagnostics', '')
+          New-Item -ItemType Directory -Force -Path shots | Out-Null
+          $diag = @()
 
           $exe = Join-Path $PWD "dist\win-unpacked\CashKhata.exe"
           if (-not (Test-Path $exe)) {
             $found = Get-ChildItem -Path . -Recurse -Filter CashKhata.exe -ErrorAction SilentlyContinue | Select-Object -First 1
             if ($found) { $exe = $found.FullName }
           }
-          $diag += "- working directory: ``$PWD``"
-          $diag += "- exe path: ``$exe``"
-          $diag += "- exe exists: **$(Test-Path $exe)**"
+          $diag += "working directory: $PWD"
+          $diag += "exe path: $exe"
+          $diag += "exe exists: $(Test-Path $exe)"
+          if (Test-Path "dist") { $diag += "dist/: " + ((Get-ChildItem "dist" -Name) -join ', ') } else { $diag += "dist/: MISSING" }
+          if (Test-Path "dist\win-unpacked") { $diag += "win-unpacked/: " + ((Get-ChildItem "dist\win-unpacked" -Name | Select-Object -First 8) -join ', ') }
 
-          if (Test-Path "dist") {
-            $diag += "- dist/ holds: " + ((Get-ChildItem "dist" -Name) -join ', ')
+          if (Test-Path $exe) {
+            $p = Start-Process -FilePath $exe -ArgumentList '--enable-logging' -PassThru
+            Start-Sleep -Seconds 25
+            $p.Refresh()
+            $diag += "process id: $($p.Id)"
+            $diag += "still running after 25s: $(-not $p.HasExited)"
+            if ($p.HasExited) { $diag += "exit code: $($p.ExitCode)" }
           } else {
-            $diag += "- **there is no dist/ folder — the build wrote nothing**"
-          }
-          if (Test-Path "dist\win-unpacked") {
-            $diag += "- win-unpacked/ holds: " + ((Get-ChildItem "dist\win-unpacked" -Name | Select-Object -First 10) -join ', ')
+            $diag += "NOT LAUNCHED: the build produced no exe"
           }
 
-          if (-not (Test-Path $exe)) {
-            $diag += ''
-            $diag += '**The build produced no exe, so nothing could be launched.**'
-            $diag | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
-            Write-Error "No CashKhata.exe found under $PWD"
-            exit 1
+          # the picture is taken either way — a black screen is evidence too
+          try {
+            Add-Type -AssemblyName System.Windows.Forms
+            Add-Type -AssemblyName System.Drawing
+            $s = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $b = New-Object System.Drawing.Bitmap($s.Width, $s.Height)
+            $g = [System.Drawing.Graphics]::FromImage($b)
+            $g.CopyFromScreen($s.Location, [System.Drawing.Point]::Empty, $s.Size)
+            $g.Dispose()
+            $b.Save((Join-Path $PWD "shots\cashkhata.png"))
+            $b.Dispose()
+            $diag += "screenshot: ok, $([math]::Round((Get-Item (Join-Path $PWD 'shots\cashkhata.png')).Length / 1KB, 1)) KB"
+          } catch {
+            $diag += "screenshot: FAILED — $($_.Exception.Message)"
           }
 
-          New-Item -ItemType Directory -Force -Path shots | Out-Null
-          $p = Start-Process -FilePath $exe -ArgumentList '--enable-logging' -PassThru
-          Start-Sleep -Seconds 25
-          $p.Refresh()
-          $exited = $p.HasExited
-          $diag += "- process id: $($p.Id)"
-          $diag += "- still running after 25s: **$(-not $exited)**"
-          if ($exited) { $diag += "- exit code: $($p.ExitCode)" }
+          $appdata = Join-Path $env:APPDATA "CashKhata"
+          $diag += "appdata dir: $appdata exists: $(Test-Path $appdata)"
+          if (Test-Path $appdata) { Copy-Item -Recurse $appdata (Join-Path $PWD "shots\appdata") -ErrorAction SilentlyContinue }
+          $log = Join-Path $appdata "chrome_debug.log"
+          if (Test-Path $log) { Copy-Item $log (Join-Path $PWD "shots\electron.log") -ErrorAction SilentlyContinue }
 
-          # the picture is taken whether or not the process survived — a black screen is evidence too
-          Add-Type -AssemblyName System.Windows.Forms
-          Add-Type -AssemblyName System.Drawing
-          $s = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-          $b = New-Object System.Drawing.Bitmap($s.Width, $s.Height)
-          $g = [System.Drawing.Graphics]::FromImage($b)
-          $g.CopyFromScreen($s.Location, [System.Drawing.Point]::Empty, $s.Size)
-          $g.Dispose()
-          $shot = Join-Path $PWD "shots\cashkhata.png"
-          $b.Save($shot)
-          $b.Dispose()
-          $diag += "- screenshot: $(Test-Path $shot), $([math]::Round((Get-Item $shot -ErrorAction SilentlyContinue).Length / 1KB, 1)) KB"
+          $diag | Set-Content -Path (Join-Path $PWD "shots\launch.txt") -Encoding utf8
+          $diag | ForEach-Object { Write-Host $_ }
+          exit 0
 
-          $log = Join-Path $env:APPDATA "CashKhata\chrome_debug.log"
-          if (Test-Path $log) {
-            $diag += ''
-            $diag += 'Last 30 lines of Electron log:'
-            $diag += '```'
-            $diag += (Get-Content $log -Tail 30)
-            $diag += '```'
-          } else {
-            $diag += "- no Electron log at ``$log``"
-          }
-
-          $diag | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
-
-          if ($exited) {
-            Write-Error "CashKhata exited on its own with code $($p.ExitCode) — the summary above says why."
-            exit 1
-          }
-          Write-Host "CashKhata is running, process $($p.Id)"
-          Stop-Process -Id $p.Id -Force
-
-      - name: Capture whatever the app wrote to APPDATA
-        if: always()
-        shell: powershell
-        run: |
-          $dir = Join-Path $env:APPDATA "CashKhata"
-          if (Test-Path $dir) { Copy-Item -Recurse $dir "shots\appdata" -ErrorAction SilentlyContinue }
-
-      # A written summary on the run page. The screenshot is an artifact (a download); this
-      # is the part you can read on a phone.
+      # Always runs, always writes a summary the phone can read.
       - name: Write the run summary
         if: always()
         shell: powershell
         run: |
-          $png = Join-Path $PWD "shots\cashkhata.png"
+          $file = Join-Path $PWD "shots\launch.txt"
           $lines = @("## CashKhata desktop — Windows run", "")
-          if (Test-Path $png) {
-            $size = [math]::Round((Get-Item $png).Length / 1KB, 1)
-            $lines += "- Screenshot captured: **$size KB** (``shots/cashkhata.png``)"
-            $lines += "- Open it from **Artifacts → cashkhata-desktop-screenshot** at the bottom of this page."
-          } else {
-            $lines += "- **No screenshot was captured.** The launch step did not reach the capture."
+          if (Test-Path $file) { $lines += '```'; $lines += (Get-Content $file); $lines += '```' }
+          else { $lines += '**The launch step wrote nothing.**' }
+          $log = Join-Path $PWD "shots\electron.log"
+          if (Test-Path $log) {
+            $lines += ''
+            $lines += 'Last 25 lines of Electron log:'
+            $lines += '```'
+            $lines += (Get-Content $log -Tail 25)
+            $lines += '```'
           }
-          $shots = Get-ChildItem shots -Recurse -ErrorAction SilentlyContinue
-          if ($shots) { $lines += ""; $lines += "Files uploaded:"; foreach ($f in $shots) { $lines += "- ``$($f.FullName.Substring($PWD.Path.Length + 1))``" } }
+          $lines += ''
+          $lines += 'The screenshot and any Electron log are in **Artifacts → cashkhata-desktop-screenshot**.'
           $lines | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
           exit 0
 
@@ -163,4 +140,18 @@ jobs:
           name: cashkhata-desktop-screenshot
           path: desktop/shots/
           retention-days: 14
-          if-no-files-found: error
+          if-no-files-found: warn
+
+      # The gate. Everything above has already uploaded its evidence, so failing here costs nothing.
+      - name: Check the launch actually worked
+        if: always()
+        shell: powershell
+        run: |
+          $file = Join-Path $PWD "shots\launch.txt"
+          if (-not (Test-Path $file)) { Write-Error "No launch diagnostics were written."; exit 1 }
+          $text = (Get-Content $file) -join "`n"
+          Write-Host $text
+          if ($text -match 'NOT LAUNCHED') { Write-Error "The build produced no exe."; exit 1 }
+          if ($text -match 'still running after 25s: False') { Write-Error "CashKhata started and exited within 25 seconds — see the log in the artifact."; exit 1 }
+          if ($text -match 'screenshot: FAILED') { Write-Error "The screenshot could not be taken."; exit 1 }
+          Write-Host "Launch verified."
