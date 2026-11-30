@@ -2,6 +2,8 @@
 import { login, sessionUser, bearer, homeFor } from "./auth.js";
 import { rupees } from "./money.js";
 import { billSaleRequest, BillingError } from "./billing.js";
+import { captureSale, cancelSale, CaptureError } from "./capture.js";
+import { withIdempotency, requestIdOf } from "./idempotency.js";
 
 const requireUser = async (store, req) => {
   const u = await sessionUser(store, bearer(req));
@@ -177,17 +179,72 @@ export async function handle(store, req, res, url) {
       })));
     }
 
+    if (url.pathname === "/api/sale-requests" && req.method === "POST") {
+      const u = await requireRole(store, req, ["brand_rep", "owner", "manager", "outlet_manager", "duty_manager"]);
+      const payload = await body();
+      const requestId = requestIdOf(req, payload);
+      const out = await withIdempotency(store, {
+        requestId, route: "POST /api/sale-requests", userId: u.id, body: payload,
+      }, async () => {
+        const result = await captureSale(store, {
+          outletId: payload.outlet_id,
+          repUser: u,
+          skuId: payload.sku_id,
+          priceQuotedPaise: Number(payload.price_quoted_paise),
+          paymentIntent: payload.payment_intent || null,
+          customer: payload.customer || null,
+          stockUnitId: payload.stock_unit_id || null,
+          payments: payload.payments || [],
+          requestId,
+          occurredAt: payload.occurred_at || null,
+          deviceId: req.headers["x-device-id"] || null,
+        });
+        return { status: result.replay ? 200 : 201, body: result };
+      });
+      return send(out.status, out.body);
+    }
+
+    const cancelRoute = url.pathname.match(/^\/api\/sale-requests\/(.+)\/cancel$/);
+    if (cancelRoute && req.method === "POST") {
+      const u = await requireRole(store, req, ["brand_rep", "owner", "manager", "outlet_manager", "duty_manager"]);
+      const payload = await body();
+      const requestId = requestIdOf(req, payload);
+      const ref = decodeURIComponent(cancelRoute[1]);
+      const out = await withIdempotency(store, {
+        requestId, route: `POST /api/sale-requests/${ref}/cancel`, userId: u.id, body: payload,
+      }, async () => {
+        const result = await cancelSale(store, {
+          ref,
+          reason: payload.reason || "cancelled at the counter",
+          actor: u,
+          requestId,
+          occurredAt: payload.occurred_at || null,
+          deviceId: req.headers["x-device-id"] || null,
+        });
+        return { status: 200, body: result };
+      });
+      return send(out.status, out.body);
+    }
+
     if (url.pathname === "/api/invoices" && req.method === "POST") {
       const u = await requireRole(store, req, ["outlet_manager", "duty_manager", "manager", "owner"]);
       const payload = await body();
-      const out = await billSaleRequest(store, {
-        saleRequestId: payload.sale_request_id,
-        payments: payload.payments || [],
-        billedBy: u.id,
-        requestId: req.headers["idempotency-key"] || payload.request_id,
-        discountBp: payload.discount_bp || 0,
+      const requestId = requestIdOf(req, payload);
+      const out = await withIdempotency(store, {
+        requestId, route: "POST /api/invoices", userId: u.id, body: payload,
+      }, async () => {
+        const bill = await billSaleRequest(store, {
+          saleRequestId: payload.sale_request_id,
+          payments: payload.payments || [],
+          billedBy: u.id,
+          requestId,
+          discountBp: payload.discount_bp || 0,
+          occurredAt: payload.occurred_at || null,
+          deviceId: req.headers["x-device-id"] || null,
+        });
+        return { status: bill.replay ? 200 : 201, body: bill };
       });
-      return send(out.replay ? 200 : 201, out);
+      return send(out.status, out.body);
     }
 
     if (url.pathname === "/api/logout" && req.method === "POST") {
