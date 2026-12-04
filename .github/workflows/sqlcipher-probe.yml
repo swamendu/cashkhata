@@ -1,0 +1,96 @@
+# A one-shot experiment, run by hand or on a change to the probe itself. It answers one question:
+# can the SQLCipher build of better-sqlite3 run under the Electron this app ships?
+#
+# Why it is not part of the app yet:
+#   better-sqlite3-multiple-ciphers 13.2.0 declares node >= 22 and its prebuilt binary segfaults
+#   on node 20 (verified, exit 139). Electron 33 ships node 20.18 with its own ABI 130, so the
+#   module has to be rebuilt from source for Electron before it can even load. The Windows runner
+#   has the compiler; the machine this was written on does not.
+#
+# Nothing in desktop/ depends on this job. If it goes green, the engine swap becomes a small,
+# evidenced change. If it goes red, the message says which step failed and why.
+
+name: sqlcipher probe (experiment)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/sqlcipher-probe.yml'
+      - 'desktop/tools/sqlcipher-probe.js'
+
+jobs:
+  probe:
+    name: Can SQLCipher run under Electron 33?
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: desktop
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install the app dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Try the prebuilt binary first
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          npm install better-sqlite3-multiple-ciphers@13.2.0 --no-save --no-audit --no-fund 2>&1 | Tee-Object -FilePath prebuilt.log
+          $env:ELECTRON_RUN_AS_NODE = '1'
+          npx electron tools/sqlcipher-probe.js 2>&1 | Tee-Object -FilePath probe-prebuilt.txt
+          if (Test-Path probe-report.txt) { Get-Content probe-report.txt }
+
+      - name: Rebuild it against Electron's ABI
+        shell: pwsh
+        run: |
+          npm install --no-save --no-audit --no-fund @electron/rebuild
+          npx electron-rebuild -f -w better-sqlite3-multiple-ciphers 2>&1 | Tee-Object -FilePath rebuild.log
+
+      - name: Run the probe against the rebuilt module
+        shell: pwsh
+        run: |
+          $env:ELECTRON_RUN_AS_NODE = '1'
+          npx electron tools/sqlcipher-probe.js 2>&1 | Tee-Object -FilePath probe-rebuilt.txt
+          if (Test-Path probe-report.txt) { Get-Content probe-report.txt }
+
+      - name: Write the summary
+        if: always()
+        shell: pwsh
+        run: |
+          $lines = @('## SQLCipher probe', '')
+          if (Test-Path probe-report.txt) {
+            $lines += '```'
+            $lines += (Get-Content probe-report.txt)
+            $lines += '```'
+          } else {
+            $lines += '**The probe wrote no report - it never reached the end of the script.**'
+            if (Test-Path probe-rebuilt.txt) { $lines += ''; $lines += '```'; $lines += (Get-Content probe-rebuilt.txt -Tail 40); $lines += '```' }
+          }
+          if (Test-Path rebuild.log) {
+            $lines += ''
+            $lines += 'electron-rebuild, last 15 lines:'
+            $lines += '```'
+            $lines += (Get-Content rebuild.log -Tail 15)
+            $lines += '```'
+          }
+          $lines | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+          exit 0
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sqlcipher-probe
+          path: |
+            desktop/probe-report.txt
+            desktop/probe-*.txt
+            desktop/rebuild.log
+            desktop/prebuilt.log
+          retention-days: 14
+          if-no-files-found: warn

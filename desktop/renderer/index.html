@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:;" />
+<title>CashKhata</title>
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="logo">₹</div>
+        <div>
+          <div class="brand-name">CashKhata</div>
+          <div class="brand-sub">GST accounting</div>
+        </div>
+      </div>
+
+      <nav id="nav">
+        <div class="nav-group">Main</div>
+        <a class="nav-item" data-view="dashboard"><span class="ico">◧</span> Dashboard</a>
+        <a class="nav-item" data-view="sales"><span class="ico">▤</span> Sales</a>
+        <a class="nav-item" data-view="purchases"><span class="ico">▥</span> Purchases</a>
+        <a class="nav-item" data-view="notes"><span class="ico">⇄</span> Credit / Debit notes</a>
+        <a class="nav-item" data-view="receipts"><span class="ico">↓</span> Receipts</a>
+        <a class="nav-item" data-view="payments"><span class="ico">↑</span> Payments</a>
+        <a class="nav-item" data-view="tradein"><span class="ico">⇄</span> Trade-in</a>
+        <div class="nav-group">Masters</div>
+        <a class="nav-item" data-view="parties"><span class="ico">☰</span> Parties</a>
+        <a class="nav-item" data-view="items"><span class="ico">▦</span> Items</a>
+        <div class="nav-group">Books</div>
+        <a class="nav-item" data-view="schemes"><span class="ico">◈</span> Schemes</a>
+        <a class="nav-item" data-view="reports"><span class="ico">◫</span> Reports</a>
+        <a class="nav-item" data-view="settings"><span class="ico">⚙</span> Settings</a>
+      </nav>
+
+      <div class="side-foot">
+        <div id="side-company">—</div>
+        <div id="side-fy" class="muted small">—</div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <h1 id="page-title">Dashboard</h1>
+          <div id="page-sub" class="sub">—</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px">
+          <div class="searchbox">
+            <input class="in" id="global-search" placeholder="Search parties, items, vouchers…" autocomplete="off">
+            <div id="search-results" class="search-results"></div>
+          </div>
+          <div class="topbar-actions" id="topbar-actions"></div>
+        </div>
+      </header>
+      <section id="view" class="view"></section>
+    </main>
+  </div>
+
+  <div id="modal-root"></div>
+  <div id="toast-root"></div>
+
+  <script src="../src/money.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
